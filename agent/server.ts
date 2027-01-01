@@ -1,6 +1,10 @@
 import { serve } from '@hono/node-server'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { resolveSuggest } from './agent.js'
 import { nvidiaEnabled } from './connectors/nvidia.js'
 import { memoryEnabled, remember } from './connectors/pinecone.js'
@@ -116,9 +120,45 @@ app.post('/suggest', async (c) => {
   }
 })
 
+// Serve the built frontend from the same origin as the API. On the sprite the
+// Vite build (`dist/`) is pushed next to this file; locally `agent/dist` is
+// absent unless STATIC_DIR points at the repo's `dist/`.
+const here = dirname(fileURLToPath(import.meta.url))
+const STATIC_DIR = process.env.STATIC_DIR || join(here, 'dist')
+const INDEX_HTML = join(STATIC_DIR, 'index.html')
+const hasStatic = existsSync(INDEX_HTML)
+const API_PATHS = ['/health', '/suggest', '/remember', '/transfer']
+
+if (hasStatic) {
+  app.use(
+    '*',
+    serveStatic({
+      root: STATIC_DIR,
+      onFound: (path, c) => {
+        if (path.endsWith('index.html')) c.header('Cache-Control', 'no-cache')
+        else if (/[\\/]assets[\\/]/.test(path)) c.header('Cache-Control', 'public, max-age=31536000, immutable')
+      },
+    }),
+  )
+}
+
+app.notFound((c) => {
+  const { path } = c.req
+  const isApi = API_PATHS.some((p) => path === p || path.startsWith(`${p}/`))
+  const isAsset = path === '/assets' || path.startsWith('/assets/')
+  const isPage = c.req.method === 'GET' || c.req.method === 'HEAD'
+  // Unknown extension-less paths fall back to the single page; missing assets
+  // and unknown API routes stay 404s.
+  if (hasStatic && !isApi && !isAsset && isPage && !/\.[a-z0-9]+$/i.test(path)) {
+    c.header('Cache-Control', 'no-cache')
+    return c.html(readFileSync(INDEX_HTML, 'utf8'))
+  }
+  return c.json({ error: 'Not found' }, 404)
+})
+
 const port = Number(process.env.PORT ?? 8787)
 serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
   console.log(
-    `clippity-agent listening on :${info.port} (chat=${chatMode()}, memory=${memoryEnabled() ? 'pinecone' : 'off'})`,
+    `clippity-agent listening on :${info.port} (chat=${chatMode()}, memory=${memoryEnabled() ? 'pinecone' : 'off'}, static=${hasStatic ? STATIC_DIR : 'off'})`,
   )
 })

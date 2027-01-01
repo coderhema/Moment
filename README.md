@@ -8,6 +8,10 @@ Built with React 19, Vite, TypeScript, and Tailwind v4. The UI (components) is
 ported from a Rare UI–inspired design, and the style-suggestion agent is a small
 Node + Hono service that runs on a Fly.io **Sprite** (`clippity-agent`).
 
+**Live:** <https://clippity-agent-bqljk.sprites.app> — the sprite serves both
+the built frontend and the API from one origin, so the browser calls
+`/suggest`, `/remember`, `/health` on the same URL with no `VITE_AGENT_URL`.
+
 ## Layout
 
 ```
@@ -24,6 +28,11 @@ agent/                      the Node + Hono agent that turns a prompt into style
   Dockerfile, fly.toml      stale Fly Machines config; the sprite is set up by hand (see below)
 ```
 
+`agent/server.ts` also serves the built frontend (`dist/`, copied next to it on
+the sprite) from the same Hono app: hashed `/assets/*` are cached immutably,
+`index.html` is `no-cache`, unknown extension-less paths fall back to the single
+page, and missing assets or unknown API routes stay `404`.
+
 ## Run it locally
 
 The frontend and the agent are two processes.
@@ -39,14 +48,22 @@ npm install
 npm run dev        # listens on http://localhost:8787
 ```
 
-The Vite dev server proxies `/suggest`, `/remember` and `/health` to the agent on
-`:8787`, so no `VITE_AGENT_URL` is needed for local development. With no model
-credentials the agent uses the deterministic keyword matcher, so it works
-offline. To point the frontend at the deployed agent, set in `.env.local`:
+The Vite dev server proxies `/suggest`, `/remember`, `/transfer` and `/health` to
+the agent on `:8787`, so no `VITE_AGENT_URL` is needed for local development.
+With no model credentials the agent uses the deterministic keyword matcher, so
+it works offline.
 
-```text
-VITE_AGENT_URL=https://clippity-agent-bqljk.sprites.app
+To run the whole thing as one server locally (what the sprite runs):
+
+```powershell
+npm run build                                   # writes dist/
+$env:STATIC_DIR = "$PWD\dist"                   # optional: agent/dist is the default
+cd agent; npm run dev                           # http://localhost:8787 serves UI + API
 ```
+
+`VITE_AGENT_URL` is only for pointing a *separately hosted* frontend at a
+remote agent. Leave it unset for builds you push to the sprite: the bundle then
+calls its own origin, which is the same sprite URL.
 
 ## What the agent does
 
@@ -76,6 +93,7 @@ through the Sprites connector gateway. The service only needs the gateway bases:
 | Variable | Example / default | Purpose |
 | --- | --- | --- |
 | `PORT` | `8787` | HTTP port |
+| `STATIC_DIR` | `./dist` next to `server.ts` | built frontend served from the same origin; static serving is off if it has no `index.html` |
 | `NVIDIA_GATEWAY_URL` | `https://api.sprites.dev/v1/gateway/custom_api/<id>` | NVIDIA via connector gateway (no auth header) |
 | `PINECONE_BASE_URL` | `https://api.sprites.dev/v1/gateway/pinecone/<id>` | Pinecone via connector gateway |
 | `PINECONE_INDEX` | `chit` | existing dense cosine index (1024) |
@@ -105,14 +123,22 @@ managed inside the sprite with `sprite-env services`, not `fly deploy`.
 ```powershell
 $fly = "$env:USERPROFILE\.fly\bin\fly.exe"
 
+# 0. Build the frontend same-origin (no VITE_AGENT_URL in the shell or .env.local)
+npm run build
+
 # 1. Push the agent source (no node_modules)
 foreach ($f in 'package.json','package-lock.json','tsconfig.agent.json','server.ts','agent.ts','rank.ts','styles.ts') {
   & $fly sprites file push -s clippity-agent "agent\$f" "/home/sprite/clippity-agent/$f"
 }
 & $fly sprites file push -s clippity-agent -r agent\connectors /home/sprite/clippity-agent/connectors
+# The built UI goes next to server.ts as dist/
+& $fly sprites file push -s clippity-agent -r dist /home/sprite/clippity-agent/dist
 
 # 2. Install deps inside the sprite (Node 24 and npm are at /.sprite/bin)
 & $fly sprites exec -s clippity-agent -- sh -c "cd /home/sprite/clippity-agent && npm ci"
+
+# After any redeploy, restart the service so it loads the new server.ts
+& $fly sprites exec -s clippity-agent -- sprite-env services restart clippity-agent --no-stream
 
 # 3. Register the HTTP service; the sprite proxy wakes it on demand.
 #    Set the two gateway bases to the URLs shown by
