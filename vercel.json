@@ -1,12 +1,39 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/studio", "destination": "/studio.html" },
-    { "source": "/events/:path*", "destination": "/studio.html" },
-    { "source": "/archive", "destination": "/studio.html" },
-    { "source": "/g/:path*", "destination": "/studio.html" },
-    { "source": "/2026", "destination": "/studio.html" }
-  ]
+    {
+      "source": "/studio",
+      "destination": "/studio.html"
+    },
+    {
+      "source": "/events/:path*",
+      "destination": "/studio.html"
+    },
+    {
+      "source": "/archive",
+      "destination": "/studio.html"
+    },
+    {
+      "source": "/g/:path*",
+      "destination": "/studio.html"
+    },
+    {
+      "source": "/2026",
+      "destination": "/studio.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "moment-api"
+      }
+    }
+  ],
+  "services": {
+    "moment-api": {
+      "root": ".",
+      "framework": "vite",
+      "buildCommand": "npm ci --include=dev && npm run build"
+    }
+  }
 }

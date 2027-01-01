@@ -8,6 +8,12 @@ Photographers create events, add guests, upload photos, write a short story for 
 QR codes. Guests need no app or account. Each photographer gets a private, per-browser workspace, and
 the year's moments can be published as a sequential public story at `/2026`.
 
+## Live
+
+- App: https://urmoment-app.vercel.app
+- Public 2026 story: https://urmoment-app.vercel.app/2026
+- API: https://moment-api-myai.onrender.com
+
 ## How it works
 
 1. Open `/studio`, create an event, and add guests. Unless `STUDIO_PASSCODE` is configured, anyone using

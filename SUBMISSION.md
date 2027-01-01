@@ -19,13 +19,13 @@ and what you wanted to preserve.]
 
 ## Demo
 
-- Deployed app: [YOUR_VERCEL_URL]
-- Public 2026 story: [YOUR_VERCEL_URL/2026]
+- Deployed app: https://urmoment-app.vercel.app
+- Public 2026 story: https://urmoment-app.vercel.app/2026
 - Optional demo video or screenshots: [YOUR_DEMO_URL_OR_SCREENSHOTS]
 
 ## Code
 
-Public repository: [YOUR_PUBLIC_REPOSITORY_URL]
+Public repository: https://github.com/coderhema/Moment
 
 ## How I Built It
 
