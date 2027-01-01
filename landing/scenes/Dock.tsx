@@ -26,6 +26,7 @@ export function Dock({ onStart }: { onStart: () => void }) {
       <button type="button" onClick={() => toBeat(BEAT.ring)} className={link}>How</button>
       <button type="button" onClick={() => toBeat(BEAT.burst + 0.8)} className={`${link} max-md:hidden`}>Scan</button>
       <button type="button" onClick={toPictures} className={link}>Pictures</button>
+      <button type="button" onClick={() => location.assign("/2026")} className={link}>2026</button>
       <button type="button" onClick={onStart} className="ml-1 h-11 rounded-xl bg-ember px-4 font-semibold text-ink transition-colors hover:bg-pollen">
         Start
       </button>

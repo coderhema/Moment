@@ -3,7 +3,7 @@ services:
     name: moment-api
     runtime: node
     plan: starter
-    buildCommand: npm ci --include=dev
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/config
     disk:
