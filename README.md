@@ -30,6 +30,17 @@ the year's moments can be published as a sequential public story at `/2026`.
 A workspace belongs to the random studio key stored in that browser, not to an account. A different
 browser or device has a different workspace.
 
+## Docker
+
+The frontend has a multi-stage Node/Nginx Dockerfile:
+
+```sh
+docker build -t moment-frontend .
+docker run --rm -p 8080:80 moment-frontend
+```
+
+The backend has its own Dockerfile in https://github.com/coderhema/Moment-backend.
+
 ## Local setup
 
 Requires Node 22.13 or newer (the Render blueprint uses Node 22.23.3).
