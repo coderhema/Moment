@@ -12,7 +12,14 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated theme declarations use TypeScript's required triple-slash reference.
+    "src/themes/moment/*.d.ts",
+    ".agents/**",
   ]),
+  {
+    files: ["src/themes/moment/*.doc.mjs"],
+    rules: { "import/no-anonymous-default-export": "off" },
+  },
 ]);
 
 export default eslintConfig;

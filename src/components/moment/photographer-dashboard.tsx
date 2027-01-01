@@ -1,553 +1,81 @@
 "use client";
-
-import { useEffect, useRef, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { Badge } from "@/components/lime/ui/badge";
-import { Checkbox } from "@/components/lime/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/lime/ui/select";
-import { Button } from "@/components/lime/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/lime/ui/dialog";
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from "@/components/lime/ui/field";
-import { Input } from "@/components/lime/ui/input";
-import { List, ListItem } from "@/components/lime/ui/list";
-import { Switch } from "@/components/lime/ui/switch";
-import { Icon, Close, Home, Image as ImageIcon, UserMultiple, QrCode, Box, Settings } from "@/components/lime/icon";
-import { ThemeToggle } from "@/components/moment/theme-toggle";
-import {
-  events,
-  attendees,
-  photos,
-  photographer,
-  type MomentEvent,
-} from "@/lib/data";
-import { PersonAvatar } from "@/components/moment/person-avatar";
-import { EventAlbum } from "@/components/moment/event-album";
-import { GalleryQr } from "@/components/moment/gallery-qr";
-import { PhotoUpload } from "@/components/moment/photo-upload";
-
-const mobileLabels: Record<Section, string> = {
-  overview: "Home", galleries: "Galleries", attendees: "Attendees", qr: "QR codes", storage: "Box", settings: "Settings",
-};
-const navigation = [
-  { id: "overview", label: "Event overview", icon: Home },
-  { id: "galleries", label: "Galleries", icon: ImageIcon },
-  { id: "attendees", label: "Attendees", icon: UserMultiple },
-  { id: "qr", label: "QR codes", icon: QrCode },
-  { id: "storage", label: "Box storage", icon: Box },
-] as const;
-const primaryMobileNavigation = navigation.filter((item) => item.id !== "storage" && item.id !== "settings");
-type Section = (typeof navigation)[number]["id"];
-
-export function PhotographerDashboard() {
-  const [section, setSection] = useState<Section>("overview");
-  const [eventId, setEventId] = useState(events[0].id);
-  const [eventDialog, setEventDialog] = useState(false);
-  const [uploadDialog, setUploadDialog] = useState(false);
-  const [mobileNav, setMobileNav] = useState(false);
-  const [newEvent, setNewEvent] = useState("");
-  const [createdEvents, setCreatedEvents] = useState<MomentEvent[]>([]);
-  const [uploadCount, setUploadCount] = useState(0);
-  const [uploadReset, setUploadReset] = useState(0);
-  const [faceSearch, setFaceSearch] = useState(false);
-  const [consent, setConsent] = useState(false);
-  const [notice, setNotice] = useState("");
-  const sidebarRef = useRef<HTMLElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const mainRef = useRef<HTMLElement>(null);
-  const allEvents = [...events, ...createdEvents];
-  const event = allEvents.find((item) => item.id === eventId) ?? events[0];
-
-  useEffect(() => {
-    if (!mobileNav || !window.matchMedia("(max-width: 767px)").matches) return;
-    const firstLink = sidebarRef.current?.querySelector<HTMLElement>("a");
-    firstLink?.focus();
-    function handleKeys(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMobileNav(false);
-        menuButtonRef.current?.focus();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const focusable = sidebarRef.current?.querySelectorAll<HTMLElement>(
-        "a[href], button:not([disabled]), [role='combobox']",
-      );
-      if (!focusable?.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", handleKeys);
-    return () => document.removeEventListener("keydown", handleKeys);
-  }, [mobileNav]);
-
-  function navigate(next: Section) {
-    setSection(next);
-    setMobileNav(false);
-    setNotice("");
-    window.requestAnimationFrame(() => mainRef.current?.focus());
-  }
-
-  function addUploads(count: number) {
-    setUploadCount((value) => value + count);
-    setUploadDialog(false);
-    setNotice(
-      `${count} photo${count === 1 ? "" : "s"} added to this local preview. No files were uploaded.`,
-    );
-  }
-
-  return (
-    <div className="min-h-dvh bg-page text-fg md:flex">
-      <aside
-        ref={sidebarRef}
-        className={`${mobileNav ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-72 flex-col gap-5 overflow-y-auto border-r border-line bg-surface p-4 md:static md:flex md:w-60`}
-        aria-label="Photographer navigation"
-      >
-        <Link
-          href="/"
-          className="flex items-center gap-2 px-2 text-xl font-semibold tracking-tight"
-          aria-label="Moment home"
-        >
-          <span
-            className="size-3 rounded-full bg-accent-wash"
-            aria-hidden="true"
-          />
-          Moment
-        </Link>
-        <div className="flex flex-col gap-2">
-          <span className="px-2 text-xs text-fg-3">Your event</span>
-          <Select
-            items={Object.fromEntries(
-              allEvents.map((item) => [item.id, item.title]),
-            )}
-            value={eventId}
-            onValueChange={(value) => {
-              if (value) setEventId(value);
-            }}
-          >
-            <SelectTrigger aria-label="Your event" className="w-full" />
-            <SelectContent>
-              {allEvents.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <nav aria-label="Event workspace">
-          <ul className="flex flex-col gap-1">
-            {navigation.map((item) => (
-              <li key={item.id}>
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  aria-current={section === item.id ? "page" : undefined}
-                  onClick={() => navigate(item.id)}
-                  className={`w-full justify-start ${section === item.id ? "bg-accent-wash font-semibold text-accent-line" : "text-fg-2"}`}
-                >
-                  <Icon icon={item.icon} size={16} />
-                  {item.label}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <Button variant="ghost" aria-label="Close navigation" className="absolute top-3 right-3 md:hidden" onClick={() => { setMobileNav(false); menuButtonRef.current?.focus(); }}><Icon icon={Close} size={20} /></Button>
-        <div className="lg:hidden">
-          <ThemeToggle />
-        </div>
-        <div className="mt-auto flex items-center gap-3 border-t border-line pt-4">
-          <PersonAvatar id={photographer.id} size={40} />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{photographer.name}</p>
-            <p className="truncate text-xs text-fg-3">Photographer preview</p>
-          </div>
-        </div>
-      </aside>
-
-      <div className="min-w-0 flex-1">
-        <header className="flex min-h-18 items-center justify-between gap-3 border-b border-line bg-page px-4 py-3 sm:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="shrink-0 text-sm font-medium text-fg md:hidden">{mobileLabels[section]}</span>
-            <Button
-              ref={menuButtonRef}
-              variant="outline"
-              size="sm"
-              className="md:hidden"
-              aria-label="Open navigation"
-              onClick={() => setMobileNav(true)}
-              aria-expanded={mobileNav}
-            >
-              Menu
-            </Button>
-            <div className="hidden min-w-0 sm:block">
-              <p className="truncate text-sm font-medium sm:text-base">
-                {event.title}
-              </p>
-              <p className="hidden text-xs text-fg-3 sm:block">
-                Private event workspace
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <span className="hidden sm:inline"><ThemeToggle compact /></span>
-            <Dialog
-            open={uploadDialog}
-            onOpenChange={(open) => {
-              setUploadDialog(open);
-              if (!open) setUploadReset((value) => value + 1);
-            }}
-          >
-            <DialogTrigger render={<Button size="sm" />}>
-              Add photos
-            </DialogTrigger>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Add to {event.title}</DialogTitle>
-                <DialogDescription>
-                  Choose the photos you want to include in this event&apos;s
-                  local handoff preview.
-                </DialogDescription>
-              </DialogHeader>
-              <PhotoUpload
-                key={uploadReset}
-                eventName={event.title}
-                onAdd={addUploads}
-              />
-            </DialogContent>
-          </Dialog>
-          </div>
-        </header>
-        <main ref={mainRef} tabIndex={-1} aria-label={`${event.title} workspace`} className="mx-auto flex w-full max-w-6xl flex-col gap-8 p-4 pb-28 focus-visible:rounded-panel sm:p-8 md:pb-28">
-          <div aria-live="polite" className="text-sm text-success-text">
-            {notice}
-          </div>
-          {section === "overview" && (
-            <EventAlbum
-              event={event}
-              uploadCount={uploadCount}
-              onAddPhotos={() => setUploadDialog(true)}
-              onNavigate={setSection}
-            />
-          )}
-          {section === "galleries" && (
-            <section className="flex flex-col gap-6">
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <h1 className="text-2xl font-semibold">Galleries</h1>
-                  <p className="mt-1 text-fg-2">
-                    One considered collection for every part of the day.
-                  </p>
-                </div>
-                <Button variant="outline" render={<Link href="/gallery" />}>
-                  Open attendee view
-                </Button>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {photos.slice(0, 6).map((photo, index) => (
-                  <Link
-                    href="/gallery"
-                    key={photo.id}
-                    className="group overflow-hidden rounded-panel border border-line bg-surface"
-                  >
-                    <div className="relative aspect-4/3 bg-surface-2">
-                      <Image
-                        src={photo.src}
-                        alt={photo.alt}
-                        fill
-                        sizes="(max-width: 640px) 100vw, 33vw"
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 p-4">
-                      <div>
-                        <p className="font-medium">{photo.title}</p>
-                        <p className="text-sm text-fg-2">{photo.location}</p>
-                      </div>
-                      <Badge>{index * 8 + 24}</Badge>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-          {section === "attendees" && (
-            <section className="flex flex-col gap-6">
-              <div>
-                <h1 className="text-2xl font-semibold">Attendees</h1>
-                <p className="mt-1 text-fg-2">
-                  A sample view of who is enjoying the gallery.
-                </p>
-              </div>
-              <List variant="grouped">
-                {attendees.map((person) => (
-                  <ListItem
-                    key={person.id}
-                    title={person.name}
-                    description={person.relation}
-                    leading={<PersonAvatar id={person.id} size={40} />}
-                    trailing={
-                      <span className="text-sm text-fg-2">
-                        {person.activity}
-                      </span>
-                    }
-                  />
-                ))}
-              </List>
-              <p className="text-sm text-fg-3">
-                Names and download activity are fictional sample data. There is
-                no attendee tracking backend.
-              </p>
-            </section>
-          )}
-          {section === "qr" && (
-            <section className="flex max-w-2xl flex-col gap-6">
-              <div>
-                <h1 className="text-2xl font-semibold">
-                  A way in, without a password
-                </h1>
-                <p className="mt-1 text-fg-2">
-                  Print the QR code for place cards, welcome signs or the bar.
-                </p>
-              </div>
-              <GalleryQr eventId={event.id} />
-              <div className="border-t border-line pt-5">
-                <h2 className="font-medium">Share carefully</h2>
-                <p className="mt-1 text-sm text-fg-2">
-                  Anyone with this link can open the prototype gallery. A
-                  production release needs authenticated private sharing, expiry
-                  and revocation.
-                </p>
-              </div>
-            </section>
-          )}
-          {section === "storage" && (
-            <section className="flex max-w-2xl flex-col gap-6">
-              <div>
-                <h1 className="text-2xl font-semibold">Box storage</h1>
-                <p className="mt-1 text-fg-2">
-                  See how your source photographs and guest gallery fit
-                  together.
-                </p>
-              </div>
-              <div className="rounded-panel border border-line bg-surface p-5">
-                <div className="flex items-center justify-between gap-4">
-                  <h2 className="font-medium">Maya Okafor Studio / Events</h2>
-                  <Badge>Sample state</Badge>
-                </div>
-                <p className="mt-2 text-sm text-fg-2">
-                  {event.storage} represented for this event · Prototype data
-                  only
-                </p>
-                <div
-                  className="mt-5 h-2 rounded-full bg-surface-3"
-                  role="meter"
-                  aria-label="Sample Box storage used"
-                  aria-valuenow={64}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div className="h-full w-16 rounded-full bg-accent-wash" />
-                </div>
-                <p className="mt-2 text-sm text-fg-2">
-                  64% sample storage used
-                </p>
-              </div>
-              <p className="text-sm text-fg-2">
-                Box is not connected. Do not enter Box credentials. The next
-                implementation step is a server-side OAuth flow with encrypted
-                tokens and explicit folder selection.
-              </p>
-              <Button
-                variant="outline"
-                className="w-fit"
-                onClick={() =>
-                  setNotice(
-                    "Box connection requires a server-side integration and is intentionally unavailable in this prototype.",
-                  )
-                }
-              >
-                About Box connection
-              </Button>
-            </section>
-          )}
-          {section === "settings" && (
-            <section className="flex max-w-2xl flex-col gap-6">
-              <div>
-                <h1 className="text-2xl font-semibold">Settings</h1>
-                <p className="mt-1 text-fg-2">
-                  Shape how guests receive their photographs.
-                </p>
-              </div>
-              <div className="flex justify-center md:hidden">
-                <ThemeToggle />
-              </div>
-              <List variant="grouped">
-                <ListItem
-                  title="Guest downloads"
-                  description="Allow attendees to save original photographs"
-                  trailing={
-                    <Switch aria-label="Guest downloads" defaultChecked />
-                  }
-                />
-                <ListItem
-                  title="Face search"
-                  description={
-                    faceSearch
-                      ? "Preference only; recognition is not implemented"
-                      : "Off by default. No photos are analyzed."
-                  }
-                  trailing={
-                    <Switch
-                      aria-label="Face search preference"
-                      checked={faceSearch}
-                      onCheckedChange={(checked) => {
-                        setFaceSearch(checked);
-                        if (!checked) setConsent(false);
-                      }}
-                    />
-                  }
-                />
-              </List>
-              {faceSearch && (
-                <div className="rounded-panel border border-line bg-surface p-5">
-                  <h2 className="font-medium">Consent comes first</h2>
-                  <p className="mt-2 text-sm text-fg-2">
-                    Before enabling face search in a real product, attendees
-                    must give explicit, informed consent to biometric
-                    processing. They must be able to decline and still use the
-                    full gallery. This prototype performs no face detection or
-                    recognition.
-                  </p>
-                  <label className="mt-4 flex items-start gap-3 text-sm">
-                    <Checkbox
-                      aria-label="I understand the consent requirement"
-                      checked={consent}
-                      onCheckedChange={(checked) => setConsent(checked)}
-                    />
-                    I understand that production face search requires a
-                    documented consent and deletion workflow.
-                  </label>
-                  <Button
-                    className="mt-4"
-                    variant="outline"
-                    disabled={!consent}
-                    onClick={() =>
-                      setNotice(
-                        "Preference acknowledged. Face recognition remains unavailable in this prototype.",
-                      )
-                    }
-                  >
-                    Acknowledge requirement
-                  </Button>
-                </div>
-              )}
-              <Dialog open={eventDialog} onOpenChange={setEventDialog}>
-                <DialogTrigger
-                  render={<Button variant="outline" className="w-fit" />}
-                >
-                  Create another event
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>A new moment</DialogTitle>
-                    <DialogDescription>
-                      Create a local sample event. No account or backend record
-                      is created.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <Field>
-                    <FieldLabel htmlFor="event-name">Event name</FieldLabel>
-                    <Input
-                      id="event-name"
-                      value={newEvent}
-                      onChange={(e) => setNewEvent(e.target.value)}
-                      placeholder="Sunday in the garden"
-                    />
-                  </Field>
-                  <DialogFooter>
-                    <Button
-                      variant="ghost"
-                      onClick={() => setEventDialog(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      variant="solid"
-                      disabled={!newEvent.trim()}
-                      onClick={() => {
-                        const title = newEvent.trim();
-                        const id = `evt_local_${createdEvents.length + 1}`;
-                        setCreatedEvents((items) => [
-                          ...items,
-                          {
-                            id,
-                            title,
-                            date: "Date to be confirmed",
-                            venue: "Venue to be confirmed",
-                            photos: 0,
-                            downloads: 0,
-                            guests: 0,
-                            status: "Collecting",
-                            storage: "0 GB",
-                          },
-                        ]);
-                        setEventId(id);
-                        setNewEvent("");
-                        setEventDialog(false);
-                        setNotice(
-                          "Sample event added to the event switcher. It is not saved after refresh.",
-                        );
-                      }}
-                    >
-                      Create sample event
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </section>
-          )}
-        </main>
-      </div>
-      <nav aria-label="Mobile workspace" className="moment-mobile-tabs fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page px-3 pt-4 pb-[max(var(--space-2),env(safe-area-inset-bottom))] md:hidden">
-        <div className="moment-mobile-arc grid grid-cols-5">
-          {primaryMobileNavigation.map((item) => {
-            const IconComponent = item.icon;
-            return <Button key={item.id} type="button" variant="ghost" aria-current={section === item.id ? "page" : undefined} onClick={() => navigate(item.id)} className={`min-w-0 flex-col gap-1 ${section === item.id ? "bg-accent-wash text-fg" : "text-fg-2 hover:bg-surface"}`}>
-              <Icon icon={IconComponent} size={20} />
-              <span className="w-full truncate">{mobileLabels[item.id]}</span>
-            </Button>;
-          })}
-          <Button type="button" variant="ghost" aria-current={mobileNav || section === "storage" || section === "settings" ? "page" : undefined} aria-label="More navigation" aria-expanded={mobileNav} onClick={() => { setMobileNav(true); }} className={`min-w-0 flex-col gap-1 ${mobileNav || section === "storage" || section === "settings" ? "bg-accent-wash text-fg" : "text-fg-2 hover:bg-surface"}`}>
-            <Icon icon={Settings} size={20} />
-            <span className="w-full truncate">More</span>
-          </Button>
-        </div>
-      </nav>
-    </div>
-  );
+import { useRouter } from "next/navigation";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Switch } from "@astryxdesign/core/Switch";
+import { Icon } from "@astryxdesign/core/Icon";
+import { useToast } from "@astryxdesign/core/Toast";
+import { PhotoIcon, ArrowUpTrayIcon, QrCodeIcon, CameraIcon, CloudIcon, PlusIcon, CalendarDaysIcon, MapPinIcon } from "@heroicons/react/24/outline";
+import { PetalsAvatar } from "@winkfold/avatars/petals";
+import { events, photos, attendees, type MomentEvent } from "@/lib/data";
+const eventStorageKey = "moment-local-events";
+const emptySubscribe = () => () => {};
+function subscribeToEvents(callback: () => void) {
+  const update = (event: StorageEvent) => { if (event.key === eventStorageKey || event.key === "moment-current-event") callback(); };
+  window.addEventListener("storage", update);
+  return () => window.removeEventListener("storage", update);
 }
+function getLocalEvents() {
+  try { const stored: unknown = JSON.parse(window.localStorage.getItem(eventStorageKey) ?? "[]"); return Array.isArray(stored) ? stored.filter(isMomentEvent).filter((event) => event.id.startsWith("local-")) : []; }
+  catch { return []; }
+}
+function getCurrentEvent() {
+  const saved = window.localStorage.getItem("moment-current-event");
+  const requested = new URLSearchParams(window.location.search).get("event");
+  return [...events, ...getLocalEvents()].some((event) => event.id === saved) ? saved! : [...events, ...getLocalEvents()].some((event) => event.id === requested) ? requested! : events[0].id;
+}
+function isMomentEvent(value: unknown): value is MomentEvent {
+  return typeof value === "object" && value !== null && typeof (value as MomentEvent).id === "string" && typeof (value as MomentEvent).title === "string" && typeof (value as MomentEvent).date === "string" && typeof (value as MomentEvent).venue === "string" && typeof (value as MomentEvent).photos === "number" && typeof (value as MomentEvent).downloads === "number" && typeof (value as MomentEvent).guests === "number" && ((value as MomentEvent).status === "Collecting" || (value as MomentEvent).status === "Delivered") && typeof (value as MomentEvent).storage === "string";
+}
+import { PhotoUpload } from "./photo-upload";
+import { GalleryQr } from "./gallery-qr";
+export type WorkspaceView = "overview" | "galleries" | "attendees" | "sharing" | "storage" | "settings";
+export function PhotographerDashboard({ view = "overview" }: { view?: WorkspaceView }) {
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const localEvents = useSyncExternalStore(subscribeToEvents, getLocalEvents, () => [] as MomentEvent[]);
+  const eventId = useSyncExternalStore(subscribeToEvents, getCurrentEvent, () => events[0].id);
+  const workspaceEvents = [...events, ...localEvents];
+  const [localCount, setLocalCount] = useState(0);
+  const router = useRouter();
+  const [faceConsent, setFaceConsent] = useState(false);
+  const [guestDownloads, setGuestDownloads] = useState(true);
+  const [email, setEmail] = useState("studio@example.test");
+  const toast = useToast();
+  const current = workspaceEvents.find((event) => event.id === eventId) ?? events[0];
+  const titles: Record<WorkspaceView, string> = { overview: "Event overview", galleries: "Your galleries", attendees: "Attendees", sharing: "Share the moment", storage: "Box storage", settings: "Workspace settings" };
+  if (!mounted) return <VStack gap={4} className="moment-page"><Heading level={1}>{titles[view]}</Heading><Text color="secondary">Opening your local workspace…</Text></VStack>;
+  return <VStack gap={6} className="moment-page">
+    <VStack gap={4}><HStack justify="between" align="center" wrap="wrap" gap={4}><VStack gap={2}><Heading level={1}>{titles[view]}</Heading><Text color="secondary">A private home for every photograph, from your camera to their camera roll.</Text></VStack><Button label="Add photographs" variant="primary" icon={<Icon icon={ArrowUpTrayIcon} />} href="/#upload" /></HStack><Selector label="Current event" value={eventId} onChange={(value) => { window.localStorage.setItem("moment-current-event", value); window.dispatchEvent(new StorageEvent("storage", { key: "moment-current-event", newValue: value })); router.replace(`/?event=${encodeURIComponent(value)}`); }} isLabelHidden options={workspaceEvents.map((event) => ({ value: event.id, label: `${event.title} · ${event.date}` }))} /></VStack>
+    {view === "overview" && <>
+      <section className="moment-hero"><div className="moment-hero-content"><HStack gap={3} wrap="wrap"><Badge label="Sample event" /><Badge label={current.status} variant="success" /></HStack><Heading level={2}>{current.title}</Heading><div className="moment-event-meta"><Text><Icon icon={CalendarDaysIcon} size="sm" /> {current.date}</Text><Text><Icon icon={MapPinIcon} size="sm" /> {current.venue}</Text></div><div className="moment-toolbar"><Button label="Open attendee gallery" href="/gallery" variant="primary" icon={<Icon icon={PhotoIcon} />} /><Button label="Share gallery" href="/sharing" variant="secondary" icon={<Icon icon={QrCodeIcon} />} /></div></div><div className="moment-hero-image"><Image src={photos[0].src} alt={photos[0].alt} fill sizes="(max-width: 767px) 100vw, 40vw" /></div></section>
+      <Grid columns={{ minWidth: 200, max: 4 }} gap={4}><Card><div className="moment-metric"><Text type="supporting">Photographs</Text><Heading level={2}>{current.photos + localCount}</Heading><Text color="secondary">{localCount} added locally this session</Text></div></Card><Card><div className="moment-metric"><Text type="supporting">Sample downloads</Text><Heading level={2}>{current.downloads}</Heading><Text color="secondary">Illustrative event activity</Text></div></Card><Card><div className="moment-metric"><Text type="supporting">Invited guests</Text><Heading level={2}>{current.guests}</Heading><Text color="secondary">No live guest tracking</Text></div></Card><Card><div className="moment-metric"><Text type="supporting">Sample Box usage</Text><Heading level={2}>{current.storage}</Heading><Text color="secondary">Not connected to Box</Text></div></Card></Grid>
+      <Grid columns={{ minWidth: 320, max: 2 }} gap={5}><Card><VStack gap={4}><HStack justify="between" align="center"><Heading level={3}>Recent delivery</Heading><Badge label="Local preview" /></HStack><List><ListItem label="Gallery prepared" description="684 sample photographs · Today, 9:42 am" startContent={<Icon icon={PhotoIcon} />} /><ListItem label="QR sharing ready" description="Copy or download a working gallery code" startContent={<Icon icon={QrCodeIcon} />} /><ListItem label="Box connection not configured" description="Connect a real account only when a backend is available" startContent={<Icon icon={CloudIcon} />} /></List></VStack></Card><Card><VStack gap={4}><Heading level={3}>Your next moment</Heading><Text color="secondary">Set up another event with a clear gallery name and delivery date. This creates a local sample, not a photographer account.</Text><NewEvent onCreate={(name) => { const event = { id: `local-${Date.now()}`, title: name, date: "Date to be planned", venue: "Venue to be planned", photos: 0, downloads: 0, guests: 0, status: "Collecting" as const, storage: "0 GB" }; const next = [...localEvents, event]; try { window.localStorage.setItem(eventStorageKey, JSON.stringify(next)); window.localStorage.setItem("moment-current-event", event.id); window.dispatchEvent(new StorageEvent("storage", { key: eventStorageKey, newValue: JSON.stringify(next) })); window.dispatchEvent(new StorageEvent("storage", { key: "moment-current-event", newValue: event.id })); } catch { toast({ body: `${name} could not be saved; browser storage is unavailable.` }); return; } router.replace(`/?event=${event.id}`); }} /></VStack></Card></Grid>
+    </>}
+    {view === "galleries" && <Grid columns={{ minWidth: 260, max: 3 }} gap={5}>{events.map((event, index) => <Card key={event.id}><div className="moment-gallery-card"><Image src={photos[index * 3].src} alt={photos[index * 3].alt} width={600} height={400} className="moment-gallery-cover" /><HStack justify="between" align="center"><Heading level={3}>{event.title}</Heading><Badge label={event.status} /></HStack><Text color="secondary">{event.photos} sample photographs · {event.date}</Text><Button label={index === 0 ? "Open gallery" : "Select event"} href={index === 0 ? "/gallery" : `/?event=${event.id}`} variant={index === 0 ? "primary" : "secondary"} /></div></Card>)}</Grid>}
+    {view === "attendees" && <Card><VStack gap={4}><Banner status="info" title="Sample attendee activity" description="Names, avatars and download counts are fictional prototype data. No attendee activity is being tracked." /><List>{attendees.map((attendee) => <ListItem key={attendee.id} label={attendee.name} description={`${attendee.relation} · ${attendee.activity}`} startContent={<PetalsAvatar name={attendee.id} size={40} motion="hover" interactive />} />)}</List><Text color="secondary">A stable Petals avatar is generated from each sample attendee ID.</Text></VStack></Card>}
+    {view === "sharing" && <Grid columns={{ minWidth: 300, max: 2 }} gap={5}><GalleryQr /><Card><VStack gap={4}><Heading level={2}>Private by design</Heading><Text color="secondary">The event gallery is represented with local sample photographs. Production access controls, expiring links and Box permissions need a real backend integration.</Text><List><ListItem label="No attendee account required" description="Scan, browse and download in the prototype" /><ListItem label="No face recognition" description="Photographs are never analyzed for identity" /><ListItem label="You choose the destination" description="Use NEXT_PUBLIC_MOMENT_BASE_URL when a real gallery is deployed" /></List></VStack></Card></Grid>}
+    {view === "storage" && <Card><VStack gap={5}><Banner status="info" title="Box is not connected" description="This prototype does not request credentials, create folders or upload files. The storage figures below are sample data." /><HStack gap={4} align="center"><Icon icon={CloudIcon} size="lg" /><VStack gap={2}><Heading level={2}>Maya Okafor Studio</Heading><Text className="moment-storage-path">/Moment/Mara & Jon/Photographs</Text></VStack></HStack><VStack gap={2}><HStack justify="between"><Text>18.4 GB of 100 GB</Text><Text color="secondary">Sample usage</Text></HStack><ProgressBar value={18.4} label="Sample Box storage usage" /></VStack><Button label="Open upload preparation" href="/#upload" variant="secondary" /></VStack></Card>}
+    {view === "settings" && <VStack gap={5}><Card><VStack gap={4}><Heading level={2}>Delivery preferences</Heading><div className="moment-settings"><VStack gap={2}><Text weight="medium">Allow guest downloads</Text><Text color="secondary">Let guests save one photograph at a time.</Text></VStack><Switch label="Allow guest downloads" value={guestDownloads} onChange={setGuestDownloads} /></div><TextInput label="Studio notification email" type="email" value={email} onChange={setEmail} description="Prototype field only; no email is sent." /><Button label="Save local preferences" onClick={() => toast({ body: "Preferences are represented locally; no account settings were changed." })} /></VStack></Card><Card><VStack gap={4}><Heading level={2}>Optional face search</Heading><Banner status="warning" title="Disabled by default" description="A production feature would require explicit guest consent and a separately implemented recognition service. This prototype never analyzes faces." /><div className="moment-settings"><Text>I understand that face search would require explicit attendee consent.</Text><Switch label="Acknowledge face-search consent requirement" value={faceConsent} onChange={setFaceConsent} /></div><Button label="Face search unavailable in prototype" isDisabled tooltip="No face recognition is implemented." /></VStack></Card></VStack>}
+    {view === "overview" && <Card id="upload"><VStack gap={4}><HStack gap={3}><Icon icon={CameraIcon} size="lg" /><VStack gap={2}><Heading level={2}>Make the handoff feel effortless</Heading><Text color="secondary">Prepare the next set of photographs for {current.title}.</Text></VStack></HStack><PhotoUpload onChange={setLocalCount} /></VStack></Card>}
+    <Banner status="info" title="Prototype workspace" description="All events, attendees and storage figures are sample data. Local events and file selection stay in this browser; no Box, authentication or upload service is connected." />
+  </VStack>;
+}
+function NewEvent({ onCreate }: { onCreate: (name: string) => void }) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  return <VStack gap={3}><TextInput label="New event name" value={name} onChange={(value) => { setName(value); setError(""); }} placeholder="e.g. Summer in the city" isRequired status={error ? { type: "error", message: error } : undefined} /><Button label="Create local event" icon={<Icon icon={PlusIcon} />} onClick={() => { if (!name.trim()) { setError("Give this event a name before continuing."); return; } onCreate(name.trim()); setName(""); }} /></VStack>;
+}
+
+

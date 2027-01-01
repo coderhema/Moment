@@ -1,322 +1,62 @@
-@import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@winkfold/avatars/styles.css";
+@import "../themes/moment/moment.css";
 
-/* Lime utilities are intentionally unlayered; these two specialized presentations
-   use scoped, token-based rules outside layers to avoid fighting that cascade. */
-button.moment-photo-tile {
-  height: auto;
-  min-height: var(--space-16);
-  padding: 0;
-}
-
-@media (min-width: 640px) {
-  button.moment-photo-tile { min-height: var(--space-40); }
-}
-
-button.moment-photo-tile > span {
-  width: 100%;
-  height: 100%;
-}
-
-button.moment-photo-tile[data-layout="bubbles"] > span {
-  border-radius: var(--radius-panel);
-}
-
-.moment-photo-tile[data-layout="bubbles"] > span::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: var(--space-1) solid color-mix(in srgb, var(--accent) 18%, transparent);
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.moment-photo-tile[data-layout="drift"] > span {
-  border: var(--space-1) solid var(--raised);
-  border-radius: var(--radius-control);
-}
-
-button.moment-photo-tile[data-layout="bubbles"] {
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-menu);
-}
-
-button.moment-photo-tile[data-layout="drift"] {
-  box-shadow: var(--shadow-card);
-}
-
-.moment-mobile-tabs {
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  box-shadow: var(--shadow-menu);
-}
-
-.moment-mobile-tabs button {
-  min-height: var(--control-lg);
-  border-radius: var(--radius-field);
-  padding: calc(var(--control-md) / 16) 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  translate: 0 var(--arc-offset, 0px);
-  transition: translate var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-  touch-action: manipulation;
-}
-
-.moment-mobile-arc {
-  gap: calc(var(--control-md) / 8);
-  padding-block-start: var(--control-md);
-  padding-block-end: var(--control-sm);
-}
-
-.moment-mobile-arc button:nth-child(1),
-.moment-mobile-arc button:nth-child(5) { --arc-offset: calc(var(--control-md) / 6); }
-
-.moment-mobile-arc button:nth-child(2),
-.moment-mobile-arc button:nth-child(4) { --arc-offset: calc(var(--control-md) / 12); }
-
-.moment-mobile-tabs button[aria-current="page"] {
-  --arc-offset: calc(var(--control-md) * -1);
-  border: 1px solid var(--accent-line);
-  border-radius: var(--radius-field);
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--shadow-menu);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .moment-mobile-tabs button { transition: none; }
-}
-
-.moment-bound-book {
-  position: relative;
-  isolation: isolate;
-  perspective: calc(var(--control-lg) * 40);
-  transform-style: preserve-3d;
-  touch-action: pan-y;
-}
-.moment-book-leaf,
-.moment-book-underleaf {
-  position: relative;
-  transform-style: preserve-3d;
-}
-.moment-book-leaf {
-  z-index: 1;
-}
-.moment-book-underleaf {
-  position: absolute;
-  inset: 0;
-  background: var(--raised);
-  box-shadow: var(--shadow-card);
-}
-.moment-book-leaf-front,
-.moment-book-leaf-back {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  overflow: hidden;
-}
-.moment-book-leaf-back {
-  position: absolute;
-  inset: 0;
-  transform: rotateY(180deg);
-}
-.moment-book-binding {
-  position: absolute;
-  z-index: 3;
-  inset-block: 0;
-  inset-inline-start: calc(50% - var(--control-md) / 4);
-  width: calc(var(--control-md) / 2);
-  background: color-mix(in srgb, var(--fg) 8%, var(--raised));
-  border-inline: 1px solid var(--line);
-  box-shadow: var(--shadow-card);
-  pointer-events: none;
-  transform: translateZ(1px);
-}
-.moment-book-page {
-  height: 100%;
-}
-.moment-book-panel {
-  min-width: 0;
-  min-height: 0;
-  background: var(--raised);
-}
-.moment-book-panel + .moment-book-panel {
-  border-inline-start: 1px solid var(--line);
-}
-.moment-book-leaf-front > div,
-.moment-book-leaf-back > div,
-.moment-book-underleaf > div {
-  height: 100%;
-}
-.moment-book-leaf-front,
-.moment-book-leaf-back {
-  height: 100%;
-}
+html { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; }
+.moment-mark { align-items: center; color: var(--color-text-accent); display: inline-flex; font-size: var(--font-size-heading-lg); font-weight: var(--font-weight-bold); gap: var(--spacing-2); line-height: 1; white-space: nowrap; }
+.moment-mark-note { border-inline-start: 1px solid var(--color-border-primary); color: var(--color-text-secondary); font-size: var(--font-size-body-xs); font-weight: var(--font-weight-normal); margin-inline-start: var(--spacing-1); padding-inline-start: var(--spacing-3); }
+.moment-nav-feature { align-items: center; border-radius: var(--radius-md); display: flex; font-size: var(--font-size-body-sm); gap: var(--spacing-2); padding: var(--spacing-3); }
+.moment-user { align-items: center; display: flex; gap: var(--spacing-2); min-width: 0; }
+.moment-user > span { display: flex; flex-direction: column; font-size: var(--font-size-body-sm); overflow: hidden; text-overflow: ellipsis; }
+.moment-user small { color: var(--color-text-secondary); }
+.moment-page { margin: 0 auto; max-width: 1440px; width: 100%; }
+.moment-hero { align-items: stretch; background: var(--color-background-accent-subtle); border-radius: var(--radius-xl); display: flex; gap: var(--spacing-6); overflow: hidden; position: relative; }
+.moment-hero::before { background: radial-gradient(ellipse at top right, var(--color-background-accent), transparent 70%); content: ""; inset: 0; opacity: .14; pointer-events: none; position: absolute; }
+.moment-hero-content { display: flex; flex: 1; flex-direction: column; gap: var(--spacing-5); justify-content: center; padding: var(--spacing-8); position: relative; z-index: 1; }
+.moment-hero-image { flex: .8; min-height: 240px; position: relative; }
+.moment-hero-image img { inset: 0; height: 100%; object-fit: cover; position: absolute; width: 100%; }
+.moment-event-meta, .moment-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: var(--spacing-3); }
+.moment-metric { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.moment-gallery-cover { aspect-ratio: 3 / 2; border-radius: var(--radius-md); object-fit: cover; width: 100%; }
+.moment-gallery-card { display: flex; flex-direction: column; gap: var(--spacing-3); }
+.moment-upload-files { display: grid; gap: var(--spacing-3); grid-template-columns: repeat(auto-fill,minmax(160px,1fr)); }
+.moment-upload-item { align-items: center; display: flex; gap: var(--spacing-2); min-width: 0; }
+.moment-upload-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moment-qr-frame { align-items: center; background: #fffbff; border: 1px solid var(--color-border-primary); border-radius: var(--radius-lg); display: flex; justify-content: center; margin-inline: auto; max-width: 280px; padding: var(--spacing-4); width: 100%; }
+.moment-qr-frame img { display: block; height: auto; width: 100%; }
+.moment-qr-panel { align-items: center; text-align: center; }
+.moment-qr-link { color: var(--color-text-secondary); font-family: var(--font-family-monospace); font-size: var(--font-size-body-sm); margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+.moment-sharing { align-items: center; display: flex; flex-direction: column; gap: var(--spacing-4); text-align: center; }
+.moment-storage-path { font-family: var(--font-family-monospace); overflow-wrap: anywhere; }
+.moment-stage { background: var(--color-background-surface); border: 1px solid var(--color-border-primary); border-radius: var(--radius-xl); height: 65dvh; min-height: 440px; overflow: hidden; position: relative; }
+.moment-stage-center { align-items: center; display: flex; inset: 0 0 64px; justify-content: center; position: absolute; }
+.moment-stage-scale { position: relative; }
+.moment-stage[data-layout="bubbles"] .moment-stage-tile { border-radius: 50%; box-shadow: 0 8px 28px var(--color-shadow); overflow: hidden; }
+.moment-stage[data-layout="drift"] .moment-stage-tile { border: 5px solid var(--color-background-card); border-radius: var(--radius-sm); box-shadow: 0 12px 32px var(--color-shadow); }
+.moment-stage-empty { max-width: 300px; padding: var(--spacing-5); }
+.moment-stage-tile { aspect-ratio: 5 / 4; background: none; border: 0; cursor: grab; left: -96px; padding: 0; position: absolute; top: -76px; touch-action: none; width: 192px; }
+.moment-stage-tile:active { cursor: grabbing; }
+.moment-stage-tile img { border-radius: var(--radius-sm); height: 100%; object-fit: cover; pointer-events: none; transition: scale var(--motion-duration-fast); width: 100%; }
+.moment-stage-tile:hover img { scale: 1.04; }
+.moment-stage-hint { bottom: var(--spacing-4); left: var(--spacing-4); pointer-events: none; position: absolute; right: var(--spacing-4); text-align: center; }
+.moment-gallery-header { align-items: flex-start; display: flex; flex-wrap: wrap; gap: var(--spacing-4); justify-content: space-between; }
+.moment-settings { align-items: flex-start; display: flex; gap: var(--spacing-4); justify-content: space-between; }
 @media (max-width: 767px) {
-  .moment-book-panel-secondary { display: none; }
-  .moment-book-page-chapters .moment-book-panel + .moment-book-panel {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--line);
-  }
-  .moment-book-page {
-    height: auto;
-    min-height: 100%;
-  }
+  .moment-mark-note { display: none; }
+  .moment-hero { flex-direction: column; }
+  .moment-hero-content { padding: var(--spacing-6); }
+  .moment-hero-image { flex: none; min-height: 200px; }
+  .moment-stage { height: 58dvh; min-height: 440px; }
+  .moment-stage-tile { left: -54px; top: -43px; width: 108px; }
+  .moment-gallery-theme { position: static; margin-bottom: var(--spacing-3); }
+  .moment-theme-choice { justify-content: center; }
+  .moment-toolbar, .moment-gallery-header { justify-content: center; }
+  .moment-toolbar { width: 100%; }
+  .moment-gallery-theme { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .moment-toolbar > * { flex: 1; }
+  .moment-settings { flex-wrap: wrap; }
 }
-.moment-book-leaf-front[aria-hidden="true"],
-.moment-book-leaf-back[aria-hidden="true"] { visibility: hidden; }
-@media (min-width: 768px) {
-  .moment-bound-book {
-    aspect-ratio: 3 / 2;
-    max-height: 80dvh;
-  }
-  .moment-book-leaf[data-turning="true"] {
-    z-index: 2;
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 50%;
-    width: 50%;
-    transform-origin: left center;
-    transition: transform var(--dur-slow) var(--ease-out);
-  }
-  .moment-book-leaf[data-direction="back"] {
-    inset-inline-start: 0;
-    transform-origin: right center;
-  }
-  .moment-book-leaf[data-turning="true"] .moment-book-leaf-front,
-  .moment-book-leaf[data-turning="true"] .moment-book-leaf-back {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-  }
-  .moment-book-leaf[data-turning="true"] .moment-book-page {
-    width: 200%;
-    height: 100%;
-  }
-  .moment-book-leaf[data-turning="true"] .moment-book-panel {
-    height: 100%;
-    overflow: hidden;
-  }
-  .moment-book-leaf[data-turning="true"][data-direction="forward"] .moment-book-leaf-back .moment-book-page {
-    translate: -50% 0;
-  }
-}
-@media (max-width: 767px) {
-  .moment-bound-book {
-    perspective: calc(var(--control-lg) * 24);
-  }
-  .moment-book-leaf[data-turning="true"] {
-    z-index: 2;
-    transition: transform var(--dur-slow) var(--ease-out);
-    transform-origin: left center;
-  }
-  .moment-book-leaf[data-direction="back"] { transform-origin: right center; }
-  .moment-book-leaf[data-turning="true"] .moment-book-leaf-front,
-  .moment-book-leaf[data-turning="true"] .moment-book-leaf-back {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-    overflow-y: auto;
-  }
-  .moment-book-leaf-back:empty { display: none; }
-  .moment-book-leaf[data-turning="true"] .moment-book-panel {
-    min-height: 100%;
-  }
-  .moment-book-leaf[data-turning="true"] .moment-book-page {
-    height: 100%;
-  }
-  .moment-book-binding {
-    inset-inline-start: 0;
-    width: calc(var(--control-md) / 4);
-  }
-}
-.moment-layout-control button[aria-pressed="true"] {
-  border-color: var(--accent-line);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-
-button.moment-book-photo {
-  height: auto;
-  min-height: 0;
-  padding: 0;
-  border-radius: var(--radius-field);
-  background: var(--surface-2);
-}
-button.moment-book-chapter {
-  height: auto;
-  min-height: var(--control-lg);
-  padding: var(--control-sm) 0;
-  border-block-start: 1px solid var(--line);
-}
-button.moment-search-result {
-  height: auto;
-  min-height: 0;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  overflow: hidden;
-  background: var(--surface);
-}
-.moment-book-chapter > span,
-.moment-search-result > span {
-  min-width: 0;
-  width: 100%;
-}
-@media (prefers-reduced-motion: reduce) {
-  .moment-book-leaf { transition: none; }
-}
-
-@layer components {
-  .moment-hero::after {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    right: 38%;
-    top: -15%;
-    bottom: -15%;
-    width: var(--space-24);
-    border-radius: var(--radius-panel);
-    background: var(--accent-wash);
-    transform: rotate(8deg);
-  }
-
-  .moment-hero-photos {
-    clip-path: ellipse(95% 90% at 85% 50%);
-  }
-
-  .moment-hero-photo {
-    position: absolute;
-    top: var(--space-6);
-    bottom: var(--space-6);
-    width: 42%;
-    border: var(--space-1) solid var(--raised);
-    border-radius: var(--radius-sm);
-    object-fit: cover;
-    box-shadow: var(--shadow-card);
-    transition: transform var(--dur-normal) var(--ease-standard);
-  }
-
-  .moment-hero-photo-1 { left: 0; transform: rotate(-7deg); }
-  .moment-hero-photo-2 { left: 29%; top: var(--space-3); transform: rotate(3deg); }
-  .moment-hero-photo-3 { right: 0; transform: rotate(8deg); }
-
-  .moment-hero:hover .moment-hero-photo-1 { transform: rotate(-5deg) translateY(calc(var(--space-1) * -1)); }
-  .moment-hero:hover .moment-hero-photo-2 { transform: rotate(1deg) translateY(var(--space-1)); }
-  .moment-hero:hover .moment-hero-photo-3 { transform: rotate(6deg) translateY(calc(var(--space-1) * -1)); }
-
-  @media (max-width: 639px) {
-    .moment-hero::after { display: none; }
-    .moment-hero-photos {
-      height: var(--space-32);
-      clip-path: ellipse(85% 85% at 50% 100%);
-    }
-    .moment-hero-photo { top: var(--space-3); bottom: var(--space-3); }
-    .moment-hero:hover .moment-hero-photo-1 { transform: rotate(-7deg); }
-    .moment-hero:hover .moment-hero-photo-2 { transform: rotate(3deg); }
-    .moment-hero:hover .moment-hero-photo-3 { transform: rotate(8deg); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .moment-hero-photo { transition: none; }
-  }
-}
+@media (prefers-reduced-motion: reduce) { .moment-stage-tile img { transition: none; } }

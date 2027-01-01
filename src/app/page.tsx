@@ -1,5 +1,6 @@
+import { Suspense } from "react";
 import { PhotographerDashboard } from "@/components/moment/photographer-dashboard";
 
 export default function Home() {
-  return <PhotographerDashboard />;
+  return <Suspense><PhotographerDashboard /></Suspense>;
 }
