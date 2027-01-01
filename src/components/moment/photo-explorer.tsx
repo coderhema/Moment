@@ -7,7 +7,9 @@ import { Field, FieldLabel } from "@/components/lime/ui/field";
 import { Input } from "@/components/lime/ui/input";
 import { Button } from "@/components/lime/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/lime/ui/dialog";
-import { Icon, Add, ArrowRight, Subtract } from "@/components/lime/icon";
+import { Icon, ArrowRight, Play, Pause, Maximize, ZoomIn, ZoomOut, Grid, Catalog, ChartBubble } from "@/components/lime/icon";
+import { ThemeToggle } from "@/components/moment/theme-toggle";
+import { AlbumSearch } from "@/components/moment/album-search";
 import { photos, type Photo } from "@/lib/data";
 import { downloadFile } from "@/lib/download";
 
@@ -16,6 +18,22 @@ type Point = { x: number; y: number; z: number };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const escapeValue = (value: string) => CSS.escape(value);
+const modes: { id: Mode; label: string; description: string; icon: typeof Grid }[] = [
+  { id: "globe", label: "Globe", description: "Turn a sphere of photographs", icon: Grid },
+  { id: "bubbles", label: "Bubbles", description: "Float through a layered collection", icon: ChartBubble },
+  { id: "drift", label: "Drift", description: "Arrange your own contact sheet", icon: Catalog },
+];
+
+function bubblePosition(index: number, columns: number, count: number) {
+  const rows = Math.ceil(count / columns);
+  const lastRowCount = count - (rows - 1) * columns;
+  const row = Math.floor(index / columns);
+  const inLastRow = row === rows - 1;
+  const column = index % columns;
+  return { x: column - (inLastRow ? lastRowCount - 1 : columns - 1) / 2, y: row - (rows - 1) / 2 };
+}
+
+const heroPhotoClasses = ["moment-hero-photo moment-hero-photo-1", "moment-hero-photo moment-hero-photo-2", "moment-hero-photo moment-hero-photo-3"];
 
 export function PhotoExplorer() {
   const [mode, setMode] = useState<Mode>("globe");
@@ -30,6 +48,9 @@ export function PhotoExplorer() {
   const drift = useRef<Record<string, Point>>({});
   const frame = useRef<number>(0);
   const lastFrame = useRef(0);
+  const packedPhotos = useRef<Photo[]>([]);
+  const lastMode = useRef(mode);
+  const lastCompact = useRef<boolean | null>(null);
   const modeRef = useRef(mode);
   const motionRef = useRef(motion);
   const zoomRef = useRef(zoom);
@@ -45,6 +66,21 @@ export function PhotoExplorer() {
   useEffect(() => { motionRef.current = motion; }, [motion]);
   useEffect(() => { zoomRef.current = zoom; }, [zoom]);
   useEffect(() => { queryRef.current = query; }, [query]);
+  useEffect(() => {
+    const initialPhoto = new URLSearchParams(window.location.search).get("photo");
+    if (initialPhoto) setSelected(photos.find((photo) => photo.id === initialPhoto) ?? null);
+    function openPhoto(event: Event) {
+      const id = (event as CustomEvent<string>).detail;
+      const photo = photos.find((item) => item.id === id);
+      if (!photo) return;
+      setSelected(photo);
+      const params = new URLSearchParams(window.location.search);
+      params.set("photo", id);
+      window.history.replaceState(null, "", `/gallery?${params.toString()}`);
+    }
+    window.addEventListener("moment:open-photo", openPhoto);
+    return () => window.removeEventListener("moment:open-photo", openPhoto);
+  }, []);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -55,63 +91,93 @@ export function PhotoExplorer() {
       lastFrame.current = time;
       const width = stage.clientWidth;
       const height = stage.clientHeight;
-      const radius = Math.min(width * 0.42, height * 0.6);
+      const compact = width < 640;
+      const radius = Math.min(width * (compact ? 0.43 : 0.39), height * (compact ? 0.4 : 0.43));
       const activeMotion = motionRef.current && !reducedMotion.matches;
-      if (activeMotion && !dragging.current) {
-        rotation.current.y += elapsed * (modeRef.current === "globe" ? 0.055 : 0.009);
+      const currentPhotos = photos.filter((photo) => `${photo.title} ${photo.location} ${photo.alt}`.toLowerCase().includes(queryRef.current.toLowerCase()));
+      const photoSetChanged = packedPhotos.current.length !== currentPhotos.length || packedPhotos.current.some((photo, index) => photo.id !== currentPhotos[index]?.id);
+      if (photoSetChanged || lastMode.current !== modeRef.current || lastCompact.current !== compact) {
+        packedPhotos.current = [...currentPhotos].sort((a, b) => photos.indexOf(a) - photos.indexOf(b));
+        bubbleOffsets.current = {};
+        drift.current = {};
+        lastMode.current = modeRef.current;
+        lastCompact.current = compact;
       }
-      photos.forEach((photo, index) => {
+      if (activeMotion && !dragging.current) {
+        rotation.current.y += elapsed * (modeRef.current === "globe" ? 0.04 : 0.009);
+      }
+      photos.forEach((photo) => {
         const element = stage.querySelector<HTMLElement>(`[data-photo-id="${escapeValue(photo.id)}"]`);
         if (!element) return;
-        const hidden = !`${photo.title} ${photo.location} ${photo.alt}`.toLowerCase().includes(queryRef.current.toLowerCase());
+        const index = currentPhotos.findIndex((item) => item.id === photo.id);
+        const hidden = index === -1;
         element.hidden = hidden;
         if (hidden) return;
-        const phase = (index / photos.length) * Math.PI * 2;
+        const phase = (index / Math.max(currentPhotos.length, 1)) * Math.PI * 2;
+        const columns = compact ? 3 : 4;
+        const rows = Math.max(1, Math.ceil(currentPhotos.length / columns));
+        const tileWidth = compact ? 80 : 192;
+        const tileHeight = tileWidth * 0.8;
         let x = 0;
         let y = 0;
         let z = 1;
         let scale = 1;
         if (modeRef.current === "globe") {
-          const latitude = Math.asin(-1 + (2 * index + 1) / photos.length);
-          const longitude = Math.sqrt(photos.length * Math.PI) * latitude + rotation.current.y;
+          const globeRows = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(currentPhotos.length * Math.PI * 0.446))));
+          const perRow = Math.ceil(currentPhotos.length / globeRows);
+          const row = Math.floor(index / perRow);
+          const latitudeSpacing = Math.min(Math.PI / Math.max(globeRows, 1), compact ? 0.56 : 0.68);
+          const latitude = (row - (globeRows - 1) / 2) * latitudeSpacing;
+          const longitude = (index % perRow) * (Math.PI * 2 / perRow) + rotation.current.y + (row % 2) * 0.42;
           const tilt = rotation.current.x;
-          const px = radius * Math.cos(latitude) * Math.cos(longitude);
+          const px = radius * Math.cos(latitude) * Math.sin(longitude);
           const py = radius * Math.sin(latitude);
-          const pz = radius * Math.cos(latitude) * Math.sin(longitude);
-          y = py * Math.cos(tilt) - pz * Math.sin(tilt);
+          const pz = radius * Math.cos(latitude) * Math.cos(longitude);
+          y = py * Math.cos(tilt) - pz * Math.sin(tilt) * 0.32;
           z = py * Math.sin(tilt) + pz * Math.cos(tilt);
           x = px;
-          scale = 0.72 + ((z + radius) / (radius * 2)) * 0.4;
+          const depth = clamp(z / radius, -1, 1);
+          scale = (compact ? 0.95 : 0.96) + depth * (compact ? 0.16 : 0.23);
         } else if (modeRef.current === "bubbles") {
-          const orbit = radius * (index % 2 === 0 ? 0.85 : 0.53);
-          const speed = activeMotion ? time * 0.000055 * (index % 3 === 0 ? -1 : 1) : 0;
+          const row = Math.floor(index / columns);
+          const position = bubblePosition(index, columns, currentPhotos.length);
+          const speed = activeMotion ? Math.sin(time * 0.00045 + index) * (compact ? 3 : 7) : 0;
           const offset = bubbleOffsets.current[photo.id] ?? { x: 0, y: 0, z: 0 };
-          x = Math.cos(phase + speed) * orbit + offset.x;
-          y = Math.sin(phase + speed) * orbit * 0.68 + offset.y;
-          z = Math.sin(phase + speed) * radius;
-          scale = 0.88 + Math.sin(phase + speed) * 0.18;
+          const columnGap = Math.min(compact ? 96 : 220, (width - tileWidth) / Math.max(columns - 1, 1));
+          const rowGap = Math.min(compact ? 90 : 178, (height - tileHeight - 48) / Math.max(rows - 1, 1));
+          x = position.x * columnGap + offset.x;
+          y = position.y * rowGap + speed + offset.y;
+          z = index + Math.sin(phase) * 4;
         } else {
           if (!drift.current[photo.id]) {
+            const columnGap = Math.min(compact ? 98 : 220, (width - tileWidth) / Math.max(columns - 1, 1));
+            const rowGap = Math.min(compact ? 76 : 160, (height - tileHeight - 48) / Math.max(rows - 1, 1));
             drift.current[photo.id] = {
-              x: ((index * 137) % Math.max(width - 150, 160)) - width / 2 + 50,
-              y: ((index * 89) % Math.max(height - 140, 120)) - height / 2 + 40,
+              x: ((index % columns) - (columns - 1) / 2) * columnGap + (Math.floor(index / columns) % 2 ? (compact ? 5 : 12) : 0),
+              y: (Math.floor(index / columns) - (rows - 1) / 2) * rowGap + (index % 2 ? (compact ? 3 : 8) : 0),
               z: index,
             };
           }
           const point = drift.current[photo.id];
           if (activeMotion && dragging.current?.id !== photo.id) {
-            point.x += Math.sin(time * 0.0003 + index) * elapsed * 7;
-            point.y += Math.cos(time * 0.00024 + index) * elapsed * 5;
+            point.x += Math.sin(time * 0.0003 + index) * elapsed * 4;
+            point.y += Math.cos(time * 0.00024 + index) * elapsed * 3;
           }
           x = point.x;
           y = point.y;
           z = point.z;
-          scale = 0.92;
+          scale = 0.94;
+        }
+        if (!compact || modeRef.current === "globe") {
+          const visibleHalfWidth = tileWidth * scale / 2;
+          const visibleHalfHeight = tileHeight * scale / 2;
+          x = clamp(x, visibleHalfWidth - width / 2, width / 2 - visibleHalfWidth);
+          y = clamp(y, visibleHalfHeight - height / 2 + 12, height / 2 - visibleHalfHeight - 32);
         }
         positions.current[photo.id] = { x, y, z };
         element.style.transform = `translate3d(${x * zoomRef.current}px, ${y * zoomRef.current}px, 0) scale(${scale})`;
         element.style.zIndex = String(Math.round(z + radius + 20));
-        element.style.opacity = modeRef.current === "globe" ? String(0.45 + ((z + radius) / (radius * 2)) * 0.55) : "1";
+        element.style.opacity = modeRef.current === "globe" ? String(0.32 + ((z + radius) / (radius * 2)) * 0.68) : "1";
       });
       frame.current = requestAnimationFrame(tick);
     };
@@ -193,51 +259,55 @@ export function PhotoExplorer() {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between" aria-labelledby="gallery-title">
-        <div className="flex max-w-xl flex-col gap-2">
-          <h1 id="gallery-title" className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">Mara & Jon</h1>
-          <p className="text-base text-fg-2">The whole day, in one place. Save the photographs that feel like you.</p>
+      <section className="moment-hero relative isolate overflow-hidden rounded-panel border border-line bg-accent-wash sm:flex sm:min-h-72 sm:items-center" aria-labelledby="gallery-title">
+        <div className="relative z-10 flex w-full flex-col gap-5 p-6 sm:p-8">
+          <div className="max-w-md">
+            <h1 id="gallery-title" className="text-3xl font-semibold tracking-tight text-balance sm:text-3xl">Mara & Jon</h1>
+            <p className="mt-3 text-base text-fg-2 sm:text-lg">The whole day, in one place. Save the photographs that feel like you.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-sm text-fg-2">
+            <span className="rounded-full bg-page px-3 py-1">{visiblePhotos.length} photographs</span>
+            <Button variant="outline" size="sm" onClick={() => setNotice("This preview includes a selection of 16 local photos.")}>About this preview</Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-fg-2">{visiblePhotos.length} photographs</span>
-          <Button variant="outline" size="sm" onClick={() => setNotice("This preview includes a selection of 16 local photos.")}>About this preview</Button>
+        <div className="moment-hero-photos relative h-44 overflow-hidden sm:absolute sm:inset-y-0 sm:right-0 sm:h-auto sm:w-1/2" aria-hidden="true">
+          {photos.slice(0, 3).map((photo, index) => <img key={photo.id} src={photo.src} alt="" className={heroPhotoClasses[index]} />)}
         </div>
       </section>
-
-      <section className="overflow-hidden rounded-panel border border-line bg-surface" aria-label="Interactive photo gallery">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-page p-3">
-          <div className="flex rounded-control bg-surface-2 p-1" role="group" aria-label="Gallery layout">
-            {(["globe", "bubbles", "drift"] as Mode[]).map((item) => (
-              <Button key={item} size="sm" variant={mode === item ? "secondary" : "ghost"} aria-pressed={mode === item} onClick={() => { setMode(item); fit(); }} className={`capitalize ${mode === item ? "bg-raised font-medium shadow-card" : "text-fg-2 hover:bg-surface-3"}`}>{item}</Button>
+      <section className="flex flex-col overflow-hidden rounded-panel border border-line bg-surface" aria-label="Interactive photo gallery">
+        <div className="order-2 flex flex-col gap-3 border-t border-line bg-page p-3 sm:order-1 sm:border-t-0 sm:border-b lg:flex-row lg:items-center lg:justify-between">
+          <div className="moment-layout-control grid grid-cols-3 gap-1 rounded-control bg-surface-2 p-1" role="group" aria-label="Gallery layout">
+            {modes.map((item) => (
+              <Button key={item.id} variant={mode === item.id ? "secondary" : "ghost"} aria-pressed={mode === item.id} onClick={() => { setMode(item.id); fit(); }} className={`justify-center gap-2 sm:min-w-28 ${mode === item.id ? "bg-raised font-medium shadow-card" : "text-fg-2 hover:bg-surface-3"}`}><Icon icon={item.icon} size={16} /><span className="truncate">{item.label}</span></Button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <Button size="sm" variant="ghost" onClick={() => setMotion(!motion)} aria-pressed={!motion}>{motion ? "Pause motion" : "Resume motion"}</Button>
-            <Button size="icon-sm" variant="ghost" aria-label="Zoom out" disabled={zoom <= 0.7} onClick={() => setZoom((value) => clamp(value - 0.15, 0.7, 1.75))}><Icon icon={Subtract} /></Button>
-            <output className="w-12 text-center text-sm" aria-live="polite">{Math.round(zoom * 100)}%</output>
-            <Button size="icon-sm" variant="ghost" aria-label="Zoom in" disabled={zoom >= 1.75} onClick={() => setZoom((value) => clamp(value + 0.15, 0.7, 1.75))}><Icon icon={Add} /></Button>
-            <Button size="sm" variant="ghost" onClick={fit}>Fit view</Button>
-            <Button size="sm" variant="outline" onClick={fullscreen}>Fullscreen</Button>
+          <div className="grid grid-cols-5 gap-2 lg:w-auto" aria-label="Gallery view controls">
+            <Button className="min-w-0" variant={motion ? "secondary" : "outline"} onClick={() => setMotion(!motion)} aria-pressed={motion} aria-label={motion ? "Pause motion" : "Play motion"}><Icon icon={motion ? Pause : Play} size={16} /></Button>
+            <Button className="min-w-0" variant="outline" aria-label="Zoom out" disabled={zoom <= 0.7} onClick={() => setZoom((value) => clamp(value - 0.15, 0.7, 1.75))}><Icon icon={ZoomOut} size={16} /></Button>
+            <Button className="min-w-0" variant="outline" onClick={fit} aria-label={`Fit gallery to screen, currently ${Math.round(zoom * 100)} percent`}><span className="text-xs">{Math.round(zoom * 100)}%</span></Button>
+            <Button className="min-w-0" variant="outline" aria-label="Zoom in" disabled={zoom >= 1.75} onClick={() => setZoom((value) => clamp(value + 0.15, 0.7, 1.75))}><Icon icon={ZoomIn} size={16} /></Button>
+            <Button className="min-w-0" variant="outline" aria-label="Enter fullscreen" onClick={fullscreen}><Icon icon={Maximize} size={16} /></Button>
           </div>
         </div>
-        <div ref={stageRef} className="relative h-[65dvh] min-h-96 overflow-hidden bg-surface" onWheel={(event) => { if (event.ctrlKey) { event.preventDefault(); setZoom((value) => clamp(value - event.deltaY * 0.002, 0.7, 1.75)); } }}>
+        <div ref={stageRef} className="relative order-1 h-[58dvh] min-h-80 overflow-hidden bg-surface sm:order-2 sm:h-[65dvh] sm:min-h-96" onWheel={(event) => { if (event.ctrlKey) { event.preventDefault(); setZoom((value) => clamp(value - event.deltaY * 0.002, 0.7, 1.75)); } }}>
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="relative size-0">
               {photos.map((photo) => (
-                <Button key={photo.id} data-photo-id={photo.id} variant="ghost" aria-label={`Open ${photo.title}`} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter" onPointerDown={(event) => onPointerDown(event, photo)} onPointerMove={onPointerMove} onPointerUp={(event) => onPointerUp(event, photo)} onClick={(event) => { if (event.detail === 0) setSelected(photo); else if (skipClick.current) { event.preventDefault(); skipClick.current = false; } }} onPointerCancel={() => { dragging.current = null; }} onKeyDown={(event) => handleKeys(event, photo)} className="group absolute -top-16 -left-20 aspect-5/4 w-40 cursor-grab touch-none overflow-hidden text-start select-none active:cursor-grabbing sm:-top-20 sm:-left-24 sm:w-48">
+                <Button key={photo.id} data-photo-id={photo.id} data-layout={mode} variant="ghost" aria-label={`Open ${photo.title}`} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter" onPointerDown={(event) => onPointerDown(event, photo)} onPointerMove={onPointerMove} onPointerUp={(event) => onPointerUp(event, photo)} onClick={(event) => { if (skipClick.current) { event.preventDefault(); skipClick.current = false; } else setSelected(photo); }} onPointerCancel={() => { dragging.current = null; }} onKeyDown={(event) => handleKeys(event, photo)} className="moment-photo-tile group absolute -top-15 -left-10 aspect-5/4 w-20 max-w-none cursor-grab touch-none overflow-hidden text-start select-none active:cursor-grabbing sm:-top-20 sm:-left-24 sm:w-48">
                   <span className="relative block h-full w-full overflow-hidden rounded-sm bg-surface-2">
-                    <Image src={photo.src} alt="" fill sizes="(max-width: 640px) 160px, 192px" className="object-cover transition-transform duration-(--dur-fast) group-hover:scale-105" draggable={false} />
+                    <Image src={photo.src} alt="" fill sizes="(max-width: 639px) 88px, 192px" className="object-cover transition-transform duration-(--dur-fast) group-hover:scale-105" draggable={false} />
                   </span>
                 </Button>
               ))}
             </div>
           </div>
-          <p className="pointer-events-none absolute inset-x-4 bottom-4 text-center text-sm text-fg-2">Drag to explore · Select a photo to open it · Arrow keys move focused photos</p>
+          <p className="pointer-events-none absolute inset-x-4 bottom-3 text-center text-xs text-fg-2 sm:text-sm">{modes.find((item) => item.id === mode)?.description}<br /><span className="text-fg-3">Drag to explore · Tap to open · Arrow keys to move</span></p>
         </div>
-        <div className="flex flex-col gap-3 border-t border-line bg-page p-3 sm:flex-row sm:items-center">
+        <div className="order-3 flex flex-col gap-3 border-t border-line bg-page p-3 sm:flex-row sm:items-center">
           <Field className="flex-1"><FieldLabel className="sr-only" htmlFor="photo-search">Search photographs</FieldLabel>
           <Input id="photo-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try garden, evening or friends" /></Field>
-          <span className="text-sm text-fg-2">Ctrl + scroll to zoom</span>
+          <span className="hidden text-sm text-fg-2 sm:block">Ctrl + scroll to zoom</span>
+          <div className="flex shrink-0 flex-wrap justify-center gap-2"><AlbumSearch compact /><ThemeToggle compact /></div>
         </div>
       </section>
       <div aria-live="polite" className="min-h-6 text-sm text-fg-2">{notice}</div>
