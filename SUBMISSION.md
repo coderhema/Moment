@@ -25,7 +25,9 @@ and what you wanted to preserve.]
 
 ## Code
 
-Public repository: https://github.com/coderhema/Moment
+Frontend repository: https://github.com/coderhema/Moment
+
+Backend repository: https://github.com/coderhema/Moment-backend
 
 ## How I Built It
 
