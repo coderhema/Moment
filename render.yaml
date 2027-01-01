@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: moment-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --include=dev
+    startCommand: npm start
+    healthCheckPath: /api/config
+    disk:
+      name: moment-data
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      - key: NODE_VERSION
+        value: "22.23.3"
+      - key: DATA_DIR
+        value: /data
+      - key: APP_ORIGINS
+        sync: false
+      - key: SNOWFLAKE_ACCOUNT
+        sync: false
+      - key: SNOWFLAKE_USERNAME
+        sync: false
+      - key: SNOWFLAKE_PASSWORD
+        sync: false
+      - key: SNOWFLAKE_PRIVATE_KEY
+        sync: false
+      - key: SNOWFLAKE_WAREHOUSE
+        sync: false
+      - key: SNOWFLAKE_DATABASE
+        sync: false
+      - key: SNOWFLAKE_SCHEMA
+        sync: false
+      - key: SNOWFLAKE_ROLE
+        sync: false
+      - key: ARCHIVE_PUBLISH_PASSCODE
+        sync: false

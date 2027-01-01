@@ -1,0 +1,42 @@
+/* Only what Astryx has no component for: the globe, the grid and a few native elements. */
+body { margin: 0; background: var(--color-background-body); }
+img { max-width: 100%; }
+
+.globe { position: relative; width: 100%; height: min(62dvh, 520px); overflow: hidden; touch-action: none; cursor: grab; user-select: none; }
+.globe:active { cursor: grabbing; }
+.globe-world { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+.globe-tile { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: var(--color-background-muted); border-radius: var(--radius-inner); overflow: hidden; backface-visibility: hidden; cursor: pointer; }
+.globe-tile img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; display: block; }
+.globe-tile:focus-visible { outline: 3px solid var(--color-accent); }
+
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-0-5); }
+.grid button { padding: 0; border: 0; aspect-ratio: 1; cursor: pointer; background: none; }
+.grid img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: var(--radius-inner); }
+
+.viewer { width: 100%; height: auto; max-height: 60dvh; object-fit: contain; border-radius: var(--radius-element); }
+.qr { width: min(280px, 100%); border-radius: var(--radius-element); }
+.row { color: inherit; text-decoration: none; display: block; }
+.date { display: flex; flex-direction: column; gap: var(--spacing-1); }
+.date input { font: inherit; font-size: 16px; color: var(--color-text-primary); background: var(--color-background-surface); border: 1px solid var(--color-border-emphasized); border-radius: var(--radius-element); padding: var(--spacing-2) var(--spacing-3); }
+
+/* Shared look with the landing page. */
+body { font-family: var(--font-family-body); }
+.hero { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-page); padding: var(--spacing-5); min-height: 260px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: var(--spacing-3); background: #14040a; color: #fff; }
+.hero .light { position: absolute; inset: 0; z-index: -1; }
+.light canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero h1, .section-title { font-family: var(--font-family-heading); font-weight: 500; letter-spacing: -0.045em; line-height: 0.92; margin: 0; }
+.hero h1, .hero p { color: #fff; }
+.hero h1 { font-size: clamp(44px, 13vw, 76px); overflow-wrap: anywhere; }
+.hero p { margin: 0; font-size: 17px; }
+.section-title { font-size: 40px; }
+.back { color: #fff; text-decoration: none; position: absolute; top: var(--spacing-3); left: var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-element); background: rgb(10 4 6 / 0.55); }
+.with-dock { padding-bottom: 104px; }
+.dock { position: fixed; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: var(--spacing-1); padding: var(--spacing-1); border-radius: 18px; background: #14070a; }
+.dock a { color: #fff; text-decoration: none; padding: var(--spacing-2) var(--spacing-4); line-height: 28px; border-radius: var(--radius-element); font-weight: 500; }
+.dock a[aria-current] { background: #ff4a1c; color: #14070a; }
+.globe { background: #0a0406; border-radius: var(--radius-page); }
+
+.story-photo { display: block; width: 100%; height: auto; max-height: 68dvh; object-fit: contain; border-radius: var(--radius-container); background: #0a0406; }
+.story-copy { margin: 0; font-size: 19px; line-height: 1.55; white-space: pre-wrap; }
+.story { margin: 0; font-size: 17px; line-height: 1.55; white-space: pre-wrap; }
+.story-editor { width: 100%; box-sizing: border-box; resize: vertical; min-height: 112px; font: inherit; font-size: 16px; line-height: 1.5; color: var(--color-text-primary); background: var(--color-background-surface); border: 1px solid var(--color-border-emphasized); border-radius: var(--radius-element); padding: var(--spacing-3); }

@@ -1,0 +1,62 @@
+@import "tailwindcss" source(".");
+
+@theme {
+  --color-paper: #ffffff;
+  --color-night: #0a0406;
+  --color-ink: #14070a;
+  --color-ember: #ff4a1c;
+  --color-pollen: #ffb52e;
+  --color-petal: #ff9ec2;
+  --color-cobalt: #1330e0;
+
+  --font-display: "Funnel Display Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Funnel Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; background: var(--color-paper); }
+  body { font-family: var(--font-body); color: var(--color-ink); }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-pollen); outline-offset: 3px; }
+}
+
+@utility type-display {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 0.88;
+}
+
+/* Entrance of the first panel. Everything waits for .is-ready, set when the loader opens. */
+.enter { opacity: 0; }
+.is-ready .enter { animation: enter 1.1s cubic-bezier(0.2, 0.7, 0.1, 1) both; animation-delay: var(--wait, 0s); }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(0.18em); filter: blur(18px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.dock { visibility: hidden; transform: translate(-50%, 240%); transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.9s; }
+.is-ready .dock:not(.is-away) { visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+
+/* Phones on their side: only the mark and Start, in the free top corner. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .dock { top: 1.5rem; right: 1.75rem; bottom: auto; left: auto; transform: translateY(-240%); }
+  .is-ready .dock:not(.is-away) { transform: none; }
+  .dock-link { display: none; }
+}
+
+.loader-mark { animation: turn 5s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+.loader { transition: opacity 0.7s ease 0.25s, visibility 0s 1s; }
+.loader-orb { transition: transform 1s cubic-bezier(0.5, 0, 0.2, 1); }
+.loader.is-open { opacity: 0; visibility: hidden; }
+.loader.is-open .loader-orb { transform: scale(2.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
