@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Field, FieldLabel } from "@/components/lime/ui/field";
 import { Input } from "@/components/lime/ui/input";
 import { Button } from "@/components/lime/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/lime/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/lime/ui/dialog";
 import { Icon, Add, ArrowRight, Subtract } from "@/components/lime/icon";
 import { photos, type Photo } from "@/lib/data";
 import { downloadFile } from "@/lib/download";
@@ -34,8 +34,10 @@ export function PhotoExplorer() {
   const motionRef = useRef(motion);
   const zoomRef = useRef(zoom);
   const queryRef = useRef(query);
-  const dragging = useRef<{ id: string; x: number; y: number; startX: number; startY: number; moved: boolean } | null>(null);
+  const dragging = useRef<{ id: string; pointerId: number; startX: number; startY: number; moved: boolean } | null>(null);
   const positions = useRef<Record<string, Point>>({});
+  const bubbleOffsets = useRef<Record<string, Point>>({});
+  const skipClick = useRef(false);
 
   const visiblePhotos = photos.filter((photo) => `${photo.title} ${photo.location} ${photo.alt}`.toLowerCase().includes(query.toLowerCase()));
 
@@ -83,8 +85,9 @@ export function PhotoExplorer() {
         } else if (modeRef.current === "bubbles") {
           const orbit = radius * (index % 2 === 0 ? 0.85 : 0.53);
           const speed = activeMotion ? time * 0.000055 * (index % 3 === 0 ? -1 : 1) : 0;
-          x = Math.cos(phase + speed) * orbit;
-          y = Math.sin(phase + speed) * orbit * 0.68;
+          const offset = bubbleOffsets.current[photo.id] ?? { x: 0, y: 0, z: 0 };
+          x = Math.cos(phase + speed) * orbit + offset.x;
+          y = Math.sin(phase + speed) * orbit * 0.68 + offset.y;
           z = Math.sin(phase + speed) * radius;
           scale = 0.88 + Math.sin(phase + speed) * 0.18;
         } else {
@@ -118,36 +121,38 @@ export function PhotoExplorer() {
 
   function onPointerDown(event: React.PointerEvent<HTMLButtonElement>, photo: Photo) {
     if (event.button !== 0) return;
+    event.currentTarget.focus();
     event.currentTarget.setPointerCapture(event.pointerId);
-    const point = positions.current[photo.id] ?? { x: 0, y: 0, z: 0 };
-    dragging.current = { id: photo.id, x: point.x, y: point.y, startX: event.clientX, startY: event.clientY, moved: false };
+    dragging.current = { id: photo.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
     const active = dragging.current;
     if (!active) return;
-    const dx = event.clientX - active.startX;
-    const dy = event.clientY - active.startY;
+    const dx = (event.clientX - active.startX) / zoomRef.current;
+    const dy = (event.clientY - active.startY) / zoomRef.current;
     if (Math.abs(dx) + Math.abs(dy) > 5) active.moved = true;
-    if (mode === "globe") {
+    if (modeRef.current === "globe") {
       rotation.current.y += dx * 0.004;
       rotation.current.x = clamp(rotation.current.x + dy * 0.003, -1.1, 1.1);
-    } else if (mode === "drift") {
+    } else if (modeRef.current === "bubbles") {
+      const offset = bubbleOffsets.current[active.id] ?? { x: 0, y: 0, z: 0 };
+      bubbleOffsets.current[active.id] = { ...offset, x: offset.x + dx, y: offset.y + dy };
+    } else {
       const point = drift.current[active.id];
-      if (point) { point.x = active.x + dx; point.y = active.y + dy; }
+      if (point) { point.x += dx; point.y += dy; }
     }
-    if (active.moved) {
-      const startX = event.clientX - dx;
-      const startY = event.clientY - dy;
-      dragging.current = { ...active, startX, startY, x: active.x + dx, y: active.y + dy };
-    }
+    if (active.moved) dragging.current = { ...active, startX: event.clientX, startY: event.clientY };
   }
 
-  function onPointerUp(photo: Photo) {
+  function onPointerUp(event: React.PointerEvent<HTMLButtonElement>, photo: Photo) {
     const active = dragging.current;
     dragging.current = null;
-    if (!active?.moved) setSelected(photo);
-    else setNotice(mode === "globe" ? "Globe rotated" : "Photo moved");
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (active?.moved) {
+      skipClick.current = true;
+      setNotice(modeRef.current === "globe" ? "Globe rotated" : "Photo moved");
+    }
   }
 
   function handleKeys(event: React.KeyboardEvent<HTMLButtonElement>, photo: Photo) {
@@ -160,16 +165,17 @@ export function PhotoExplorer() {
       if (event.key === "ArrowUp") rotation.current.x -= 0.12;
       if (event.key === "ArrowDown") rotation.current.x += 0.12;
     } else {
-      const point = drift.current[photo.id];
+      const point = modeRef.current === "bubbles" ? bubbleOffsets.current[photo.id] ?? { x: 0, y: 0, z: 0 } : drift.current[photo.id];
       if (!point) return;
       if (event.key === "ArrowLeft") point.x -= step;
       if (event.key === "ArrowRight") point.x += step;
       if (event.key === "ArrowUp") point.y -= step;
       if (event.key === "ArrowDown") point.y += step;
+      if (modeRef.current === "bubbles") bubbleOffsets.current[photo.id] = point;
     }
   }
 
-  function fit() { setZoom(1); rotation.current = { x: -0.08, y: 0 }; drift.current = {}; setNotice("Gallery fitted to the screen"); }
+  function fit() { setZoom(1); rotation.current = { x: -0.08, y: 0 }; drift.current = {}; bubbleOffsets.current = {}; setNotice("Gallery fitted to the screen"); }
 
   async function fullscreen() {
     try {
@@ -218,7 +224,7 @@ export function PhotoExplorer() {
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="relative size-0">
               {photos.map((photo) => (
-                <Button key={photo.id} data-photo-id={photo.id} variant="ghost" aria-label={`Open ${photo.title}`} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter" onPointerDown={(event) => onPointerDown(event, photo)} onPointerMove={onPointerMove} onPointerUp={() => onPointerUp(photo)} onPointerCancel={() => { dragging.current = null; }} onKeyDown={(event) => handleKeys(event, photo)} className="group absolute -top-16 -left-20 aspect-5/4 w-40 cursor-grab touch-none overflow-hidden text-start select-none active:cursor-grabbing sm:-top-20 sm:-left-24 sm:w-48">
+                <Button key={photo.id} data-photo-id={photo.id} variant="ghost" aria-label={`Open ${photo.title}`} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter" onPointerDown={(event) => onPointerDown(event, photo)} onPointerMove={onPointerMove} onPointerUp={(event) => onPointerUp(event, photo)} onClick={(event) => { if (event.detail === 0) setSelected(photo); else if (skipClick.current) { event.preventDefault(); skipClick.current = false; } }} onPointerCancel={() => { dragging.current = null; }} onKeyDown={(event) => handleKeys(event, photo)} className="group absolute -top-16 -left-20 aspect-5/4 w-40 cursor-grab touch-none overflow-hidden text-start select-none active:cursor-grabbing sm:-top-20 sm:-left-24 sm:w-48">
                   <span className="relative block h-full w-full overflow-hidden rounded-sm bg-surface-2">
                     <Image src={photo.src} alt="" fill sizes="(max-width: 640px) 160px, 192px" className="object-cover transition-transform duration-(--dur-fast) group-hover:scale-105" draggable={false} />
                   </span>
@@ -253,7 +259,7 @@ export function PhotoExplorer() {
             </div>
             {downloadError && <p role="alert" className="text-sm text-danger-text">{downloadError}</p>}
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setSelected(null)}>Back to gallery</Button>
+              <DialogClose render={<Button variant="ghost" />}>Back to gallery</DialogClose>
               <Button onClick={downloadPhoto}>Download photograph</Button>
             </DialogFooter>
           </>}

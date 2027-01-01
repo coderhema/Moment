@@ -30,9 +30,11 @@ A local-first prototype for photographers delivering private event galleries thr
 - Face-search preference is off by default and explains explicit consent. **No face detection or recognition exists.**
 - All photography is sample media stored under `public/photos/`.
 
-## Next implementation directive
+## Validation and next implementation directive
 
-**First verify and refine this prototype; do not add production credentials yet.** Run it at 390px and 1280px, exercise keyboard and touch dragging, reduced-motion behavior, dialogs, downloads and QR links. Use the `ui-review` skill on both screens and fix usability/accessibility findings. Preserve the local-only disclosure in every workflow.
+**The prototype browser review is complete.** Lime lint and the production build pass. Chromium checks covered both routes at 390px and 1280px, keyboard and touch dragging in all three layouts, reduced motion, focus restoration, search, zoom, fullscreen, QR copy/PNG download and photo download. Mobile navigation now traps focus and Escape restores it; sample event creation updates the switcher; Enter opens photographs. No automated unit test suite is configured.
+
+**Next: implement the backend below, starting with authentication and persistence.** Preserve the local-only disclosures until each corresponding real capability is complete; do not add production credentials yet.
 
 After that review, implement the backend in this order:
 
@@ -51,4 +53,4 @@ Lime is installed under `src/components/lime/`; its theme is loaded in `src/app/
 - No hosted preview, persistent storage, real accounts, Box integration, actual uploads or background jobs.
 - Event creation, attendee activity, storage usage and gallery counts are fictional sample data. Selected upload files affect only current React state and are lost on refresh.
 - QR access is functional locally, but is not private production access control.
-- Fullscreen and clipboard support depend on browser permissions. Automated browser and test coverage have not been completed.
+- Fullscreen and clipboard support depend on browser permissions. Chromium desktop/mobile interaction checks passed, but screen readers, non-Chromium browsers and real backend/network failures have not been tested. The automated probe scripts are local session artifacts, not a committed application test suite.

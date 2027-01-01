@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "@/components/lime/ui/badge";
@@ -12,7 +12,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/lime/ui/field"
 import { Input } from "@/components/lime/ui/input";
 import { List, ListItem } from "@/components/lime/ui/list";
 import { Switch } from "@/components/lime/ui/switch";
-import { events, attendees, photos, photographer } from "@/lib/data";
+import { events, attendees, photos, photographer, type MomentEvent } from "@/lib/data";
 import { PersonAvatar } from "@/components/moment/person-avatar";
 import { DeliverySchedule } from "@/components/moment/delivery-schedule";
 import { GalleryQr } from "@/components/moment/gallery-qr";
@@ -34,13 +34,38 @@ export function PhotographerDashboard() {
   const [uploadDialog, setUploadDialog] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [newEvent, setNewEvent] = useState("");
-  const [createdEvents, setCreatedEvents] = useState<string[]>([]);
+  const [createdEvents, setCreatedEvents] = useState<MomentEvent[]>([]);
   const [uploadCount, setUploadCount] = useState(0);
   const [faceSearch, setFaceSearch] = useState(false);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-  const event = events.find((item) => item.id === eventId) ?? events[0];
+  const sidebarRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const allEvents = [...events, ...createdEvents];
+  const event = allEvents.find((item) => item.id === eventId) ?? events[0];
+
+  useEffect(() => {
+    if (!mobileNav || !window.matchMedia("(max-width: 767px)").matches) return;
+    const firstLink = sidebarRef.current?.querySelector<HTMLElement>("a");
+    firstLink?.focus();
+    function handleKeys(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileNav(false);
+        menuButtonRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = sidebarRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [role='combobox']");
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+    document.addEventListener("keydown", handleKeys);
+    return () => document.removeEventListener("keydown", handleKeys);
+  }, [mobileNav]);
 
   function navigate(next: Section) { setSection(next); setMobileNav(false); setNotice(""); }
 
@@ -54,11 +79,11 @@ export function PhotographerDashboard() {
 
   return (
     <div className="min-h-dvh bg-page text-fg md:flex">
-      <aside className={`${mobileNav ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-72 flex-col gap-6 border-r border-line bg-surface p-4 md:static md:flex md:w-60`} aria-label="Photographer navigation">
+      <aside ref={sidebarRef} className={`${mobileNav ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-72 flex-col gap-6 border-r border-line bg-surface p-4 md:static md:flex md:w-60`} aria-label="Photographer navigation">
         <Link href="/" className="flex items-center gap-2 px-2 text-xl font-semibold tracking-tight" aria-label="Moment home"><span className="size-3 rounded-full bg-accent-wash" aria-hidden="true" />Moment</Link>
         <div className="flex flex-col gap-2">
           <span className="px-2 text-xs text-fg-3">Your event</span>
-          <Select items={Object.fromEntries(events.map((item) => [item.id, item.title]))} value={eventId} onValueChange={(value) => { if (value) setEventId(value); }}><SelectTrigger aria-label="Your event" className="w-full" /><SelectContent>{events.map((item) => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select>
+          <Select items={Object.fromEntries(allEvents.map((item) => [item.id, item.title]))} value={eventId} onValueChange={(value) => { if (value) setEventId(value); }}><SelectTrigger aria-label="Your event" className="w-full" /><SelectContent>{allEvents.map((item) => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select>
         </div>
         <nav aria-label="Event workspace">
           <ul className="flex flex-col gap-1">
@@ -74,7 +99,7 @@ export function PhotographerDashboard() {
       <div className="min-w-0 flex-1">
         <header className="flex min-h-18 items-center justify-between gap-3 border-b border-line bg-page px-4 py-3 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Button variant="outline" size="sm" className="md:hidden" onClick={() => setMobileNav(!mobileNav)} aria-expanded={mobileNav}>Menu</Button>
+            <Button ref={menuButtonRef} variant="outline" size="sm" className="md:hidden" aria-label="Open navigation" onClick={() => setMobileNav(true)} aria-expanded={mobileNav}>Menu</Button>
             <div className="min-w-0"><p className="truncate text-sm font-medium sm:text-base">{event.title}</p><p className="hidden text-xs text-fg-3 sm:block">Private event workspace</p></div>
           </div>
           <Dialog open={uploadDialog} onOpenChange={setUploadDialog}>
@@ -107,7 +132,7 @@ export function PhotographerDashboard() {
           {section === "attendees" && <section className="flex flex-col gap-6"><div><h1 className="text-2xl font-semibold">Attendees</h1><p className="mt-1 text-fg-2">A sample view of who is enjoying the gallery.</p></div><List variant="grouped">{attendees.map((person) => <ListItem key={person.id} title={person.name} description={person.relation} leading={<PersonAvatar id={person.id} size={40} />} trailing={<span className="text-sm text-fg-2">{person.activity}</span>} />)}</List><p className="text-sm text-fg-3">Names and download activity are fictional sample data. There is no attendee tracking backend.</p></section>}
           {section === "qr" && <section className="flex max-w-2xl flex-col gap-6"><div><h1 className="text-2xl font-semibold">A way in, without a password</h1><p className="mt-1 text-fg-2">Print the QR code for place cards, welcome signs or the bar.</p></div><GalleryQr eventId={event.id} /><div className="border-t border-line pt-5"><h2 className="font-medium">Share carefully</h2><p className="mt-1 text-sm text-fg-2">Anyone with this link can open the prototype gallery. A production release needs authenticated private sharing, expiry and revocation.</p></div></section>}
           {section === "storage" && <section className="flex max-w-2xl flex-col gap-6"><div><h1 className="text-2xl font-semibold">Box storage</h1><p className="mt-1 text-fg-2">See how your source photographs and guest gallery fit together.</p></div><div className="rounded-panel border border-line bg-surface p-5"><div className="flex items-center justify-between gap-4"><h2 className="font-medium">Maya Okafor Studio / Events</h2><Badge>Sample state</Badge></div><p className="mt-2 text-sm text-fg-2">{event.storage} represented for this event · Prototype data only</p><div className="mt-5 h-2 rounded-full bg-surface-3" role="meter" aria-label="Sample Box storage used" aria-valuenow={64} aria-valuemin={0} aria-valuemax={100}><div className="h-full w-16 rounded-full bg-accent-wash" /></div><p className="mt-2 text-sm text-fg-2">64% sample storage used</p></div><p className="text-sm text-fg-2">Box is not connected. Do not enter Box credentials. The next implementation step is a server-side OAuth flow with encrypted tokens and explicit folder selection.</p><Button variant="outline" className="w-fit" onClick={() => setNotice("Box connection requires a server-side integration and is intentionally unavailable in this prototype.")}>About Box connection</Button></section>}
-          {section === "settings" && <section className="flex max-w-2xl flex-col gap-6"><div><h1 className="text-2xl font-semibold">Settings</h1><p className="mt-1 text-fg-2">Shape how guests receive their photographs.</p></div><List variant="grouped"><ListItem title="Guest downloads" description="Allow attendees to save original photographs" trailing={<Switch aria-label="Guest downloads" defaultChecked />} /><ListItem title="Face search" description={faceSearch ? "Preference only; recognition is not implemented" : "Off by default. No photos are analyzed."} trailing={<Switch aria-label="Face search preference" checked={faceSearch} onCheckedChange={(checked) => { setFaceSearch(checked); if (!checked) setConsent(false); }} />} /></List>{faceSearch && <div className="rounded-panel border border-line bg-surface p-5"><h2 className="font-medium">Consent comes first</h2><p className="mt-2 text-sm text-fg-2">Before enabling face search in a real product, attendees must give explicit, informed consent to biometric processing. They must be able to decline and still use the full gallery. This prototype performs no face detection or recognition.</p><label className="mt-4 flex items-start gap-3 text-sm"><Checkbox aria-label="I understand the consent requirement" checked={consent} onCheckedChange={(checked) => setConsent(checked)} />I understand that production face search requires a documented consent and deletion workflow.</label><Button className="mt-4" variant="outline" disabled={!consent} onClick={() => setNotice("Preference acknowledged. Face recognition remains unavailable in this prototype.")}>Acknowledge requirement</Button></div>}<Dialog open={eventDialog} onOpenChange={setEventDialog}><DialogTrigger render={<Button variant="outline" className="w-fit" />}>Create another event</DialogTrigger><DialogContent><DialogHeader><DialogTitle>A new moment</DialogTitle><DialogDescription>Create a local sample event. No account or backend record is created.</DialogDescription></DialogHeader><Field><FieldLabel htmlFor="event-name">Event name</FieldLabel><Input id="event-name" value={newEvent} onChange={(e) => setNewEvent(e.target.value)} placeholder="Sunday in the garden" /></Field><DialogFooter><Button variant="ghost" onClick={() => setEventDialog(false)}>Cancel</Button><Button variant="solid" disabled={!newEvent.trim()} onClick={() => { setCreatedEvents((items) => [...items, newEvent.trim()]); setNewEvent(""); setEventDialog(false); setNotice("Sample event added to the event switcher. It is not saved after refresh."); }}>Create sample event</Button></DialogFooter></DialogContent></Dialog></section>}
+          {section === "settings" && <section className="flex max-w-2xl flex-col gap-6"><div><h1 className="text-2xl font-semibold">Settings</h1><p className="mt-1 text-fg-2">Shape how guests receive their photographs.</p></div><List variant="grouped"><ListItem title="Guest downloads" description="Allow attendees to save original photographs" trailing={<Switch aria-label="Guest downloads" defaultChecked />} /><ListItem title="Face search" description={faceSearch ? "Preference only; recognition is not implemented" : "Off by default. No photos are analyzed."} trailing={<Switch aria-label="Face search preference" checked={faceSearch} onCheckedChange={(checked) => { setFaceSearch(checked); if (!checked) setConsent(false); }} />} /></List>{faceSearch && <div className="rounded-panel border border-line bg-surface p-5"><h2 className="font-medium">Consent comes first</h2><p className="mt-2 text-sm text-fg-2">Before enabling face search in a real product, attendees must give explicit, informed consent to biometric processing. They must be able to decline and still use the full gallery. This prototype performs no face detection or recognition.</p><label className="mt-4 flex items-start gap-3 text-sm"><Checkbox aria-label="I understand the consent requirement" checked={consent} onCheckedChange={(checked) => setConsent(checked)} />I understand that production face search requires a documented consent and deletion workflow.</label><Button className="mt-4" variant="outline" disabled={!consent} onClick={() => setNotice("Preference acknowledged. Face recognition remains unavailable in this prototype.")}>Acknowledge requirement</Button></div>}<Dialog open={eventDialog} onOpenChange={setEventDialog}><DialogTrigger render={<Button variant="outline" className="w-fit" />}>Create another event</DialogTrigger><DialogContent><DialogHeader><DialogTitle>A new moment</DialogTitle><DialogDescription>Create a local sample event. No account or backend record is created.</DialogDescription></DialogHeader><Field><FieldLabel htmlFor="event-name">Event name</FieldLabel><Input id="event-name" value={newEvent} onChange={(e) => setNewEvent(e.target.value)} placeholder="Sunday in the garden" /></Field><DialogFooter><Button variant="ghost" onClick={() => setEventDialog(false)}>Cancel</Button><Button variant="solid" disabled={!newEvent.trim()} onClick={() => { const title = newEvent.trim(); const id = `evt_local_${createdEvents.length + 1}`; setCreatedEvents((items) => [...items, { id, title, date: "Date to be confirmed", venue: "Venue to be confirmed", photos: 0, downloads: 0, guests: 0, status: "Collecting", storage: "0 GB" }]); setEventId(id); setNewEvent(""); setEventDialog(false); setNotice("Sample event added to the event switcher. It is not saved after refresh."); }}>Create sample event</Button></DialogFooter></DialogContent></Dialog></section>}
         </main>
       </div>
     </div>

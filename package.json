@@ -30,6 +30,7 @@
     "@typescript-eslint/parser": "^8.79.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
+    "playwright": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^5"
   }
