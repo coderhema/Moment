@@ -12,7 +12,7 @@ export function Gallery({ photos, onDelete, onStorySave }: {
   photos: Photo[]; onDelete?: (photo: Photo) => void;
   onStorySave?: (photo: Photo, story: string) => Promise<void>;
 }) {
-  const [layout, setLayout] = useState('globe');
+  const [layout, setLayout] = useState('grid');
   const [openIndex, setOpen] = useState<number | null>(null);
   const [draft, setDraft] = useState<{ id: string; text: string }>();
   const [saving, setSaving] = useState(false);

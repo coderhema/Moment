@@ -17,19 +17,23 @@ const today = () => {
 };
 
 export function Home({ needsPasscode }: { needsPasscode: boolean }) {
-  const { data: events, error } = useData<EventSummary[]>('/events');
+  const { data: events, error, reload } = useData<EventSummary[]>('/events');
   const [name, setName] = useState('');
   const [date, setDate] = useState(today);
   const [passcode, setPasscode] = useState('');
   const [failed, setFailed] = useState('');
+  const [creating, setCreating] = useState(false);
 
   async function create() {
     if (!name.trim()) return setFailed('Give the event a name');
+    setCreating(true);
+    setFailed('');
     try {
       const { id } = await api<{ id: string }>('/events', { method: 'POST', json: { name, date, passcode } });
       location.assign(`/events/${id}`);
     } catch (e) {
       setFailed((e as Error).message);
+      setCreating(false);
     }
   }
 
@@ -42,9 +46,18 @@ export function Home({ needsPasscode }: { needsPasscode: boolean }) {
             <Text type="label">Date</Text>
             <input type="date" value={date} onChange={e => setDate(e.target.value)} />
           </label>
-          {needsPasscode && <TextInput label="Studio passcode" type="password" value={passcode} onChange={setPasscode} />}
+          {needsPasscode && (
+            <VStack gap={1}>
+              <TextInput label="Studio passcode" type="password" value={passcode} onChange={setPasscode} />
+              <Text type="supporting" color="secondary">Required by this deployment to create events.</Text>
+            </VStack>
+          )}
           {failed && <Banner status="error" title={failed} />}
-          <Button label="Create event" variant="primary" size="lg" width="100%" clickAction={create} />
+          <Button label={creating ? 'Creating…' : 'Create event'} variant="primary" size="lg" width="100%"
+            isDisabled={creating} clickAction={create} />
+          <Text type="supporting" color="secondary">
+            Your studio lives in this browser. Use the same browser and device to manage these events.
+          </Text>
         </VStack>
       </Card>
 
@@ -52,7 +65,12 @@ export function Home({ needsPasscode }: { needsPasscode: boolean }) {
       <Button label="Read the public 2026 story" size="lg" href="/2026" />
       <h2 className="section-title">Your events</h2>
 
-      {error && <Banner status="error" title={error} />}
+      {error && (
+        <VStack gap={2}>
+          <Banner status="error" title={error} />
+          <Button label="Try again" onClick={() => void reload()} />
+        </VStack>
+      )}
       {!events && !error && <Spinner />}
       {events?.length === 0 && <EmptyState title="No events yet" description="Create one above, then add your guests." />}
       {events?.map(e => (

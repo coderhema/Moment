@@ -215,6 +215,13 @@ api.get('/archive/:year', c => c.json(all(
    WHERE e.studio = ? AND substr(e.date, 1, 4) = ? ORDER BY e.date, p.created_at`,
   c.var.studio, c.req.param('year'))));
 
+app.get('/', c => c.json({
+  name: 'Moment API',
+  status: 'ok',
+  health: '/api/config',
+  publicArchive: '/api/public/2026',
+}));
+
 app.get('/api/config', c => c.json({
   needsPasscode: !!process.env.STUDIO_PASSCODE,
   snowflake: isSnowflakeConfigured(),

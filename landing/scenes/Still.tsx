@@ -41,6 +41,9 @@ export function Still() {
             <button type="button" onClick={() => location.assign("/2026")} className="mt-3 h-14 rounded-2xl border border-white/40 px-6 text-lg font-semibold text-white hover:bg-white/10">
               Read my 2026 story
             </button>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-white/75">
+              Guest? Open the QR code or link from your photographer. No app or account needed.
+            </p>
           </div>
           <div className="relative mx-auto aspect-3/4 w-full max-w-112 overflow-hidden rounded-3xl">
             <PickedPicture pick={pick} />

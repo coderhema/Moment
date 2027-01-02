@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Spinner } from '@astryxdesign/core/Spinner';
@@ -18,18 +18,31 @@ export function Archive() {
   const [passcode, setPasscode] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState('');
+  const [warning, setWarning] = useState('');
   const [failed, setFailed] = useState('');
+  const [publishingEnabled, setPublishingEnabled] = useState(true);
   const { data, error, reload } = useData<Photo[]>(`/archive/${year}`);
   const events = new Set(data?.map(p => p.eventName)).size;
 
+  useEffect(() => {
+    void api<{ publishing: boolean }>('/config')
+      .then(config => setPublishingEnabled(config.publishing))
+      .catch(() => setPublishingEnabled(true));
+  }, []);
+
   async function publish() {
+    if (!data?.length) return;
+    if (!confirm(`Replace the public /2026 story with ${plural(data.length, 'moment')} from this browser?`)) return;
     setPublishing(true);
     setFailed('');
+    setWarning('');
+    setPublished('');
     try {
-      const result = await api<{ count: number; snowflake: boolean }>('/public-archive/2026/publish', {
+      const result = await api<{ count: number; snowflake: boolean; warning?: string }>('/public-archive/2026/publish', {
         method: 'POST', json: { passcode },
       });
       setPublished(`${plural(result.count, 'moment')} published ${result.snowflake ? 'to Snowflake' : 'locally'}.`);
+      setWarning(result.warning ?? '');
       setPasscode('');
     } catch (e) {
       setFailed((e as Error).message);
@@ -51,21 +64,32 @@ export function Archive() {
           <VStack gap={3}>
             <Text weight="semibold" size="lg">Publish the public 2026 story</Text>
             <Text color="secondary">
-              Turn this year’s photos and their stories into the read-only archive anyone can visit.
+              Replace the public story with this browser’s 2026 moments. Republish after adding photos or editing stories.
             </Text>
+            {!publishingEnabled && <Banner status="info" title="Publishing is not enabled on this deployment." />}
             <TextInput label="Publishing passcode" type="password" value={passcode}
-              onChange={setPasscode} onEnter={() => void publish()} />
+              onChange={setPasscode} onEnter={() => void publish()} isDisabled={!publishingEnabled} />
+            <Text type="supporting" color="secondary">
+              This owner passcode is separate from the optional studio passcode used to create events.
+            </Text>
             {failed && <Banner status="error" title={failed} />}
+            {warning && <Banner status="warning" title={warning} />}
             {published && <Banner status="success" title={published} />}
             <Button label={publishing ? 'Publishing…' : 'Publish my 2026 story'}
-              variant="primary" size="lg" width="100%" isDisabled={publishing || !passcode}
+              variant="primary" size="lg" width="100%"
+              isDisabled={publishing || !passcode || !data?.length || !publishingEnabled}
               clickAction={() => void publish()} />
             <Button label="Open public story" href="/2026" />
           </VStack>
         </Card>
       )}
 
-      {error && <Banner status="error" title={error} />}
+      {error && (
+        <VStack gap={2}>
+          <Banner status="error" title={error} />
+          <Button label="Try again" onClick={() => void reload()} />
+        </VStack>
+      )}
       {!data && !error && <Spinner />}
       {data?.length === 0 && <EmptyState title={`Nothing from ${year} yet`} description={`Create an event dated ${year} and add photos.`} />}
       {!!data?.length && (

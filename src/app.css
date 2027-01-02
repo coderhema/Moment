@@ -36,6 +36,7 @@ body { font-family: var(--font-family-body); }
 .dock a[aria-current] { background: #ff4a1c; color: #14070a; }
 .globe { background: #0a0406; border-radius: var(--radius-page); }
 
+.qr-download { color: var(--color-text-accent); font-weight: 600; text-underline-offset: 4px; }
 .story-photo { display: block; width: 100%; height: auto; max-height: 68dvh; object-fit: contain; border-radius: var(--radius-container); background: #0a0406; }
 .story-copy { margin: 0; font-size: 19px; line-height: 1.55; white-space: pre-wrap; }
 .story { margin: 0; font-size: 17px; line-height: 1.55; white-space: pre-wrap; }

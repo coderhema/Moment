@@ -27,7 +27,7 @@ function Light() {
 const TABS = [
   { href: '/studio', label: 'Events' },
   { href: '/archive', label: 'Archive' },
-  { href: '/', label: 'Home' },
+  { href: '/', label: 'Website' },
 ];
 
 /** A lit panel with a large title, one centred column, and the dock for photographers. */
@@ -50,9 +50,10 @@ export function Screen({ title, subtitle, back, avatar = 'Moment', action, guest
       </VStack>
       {!guest && (
         <nav className="dock" aria-label="Main">
-          {TABS.map(t => (
-            <a key={t.href} href={t.href} aria-current={location.pathname === t.href ? 'page' : undefined}>{t.label}</a>
-          ))}
+          {TABS.map(t => {
+            const active = location.pathname === t.href || (t.href === '/studio' && location.pathname.startsWith('/events/'));
+            return <a key={t.href} href={t.href} aria-current={active ? 'page' : undefined}>{t.label}</a>;
+          })}
         </nav>
       )}
     </Center>

@@ -177,6 +177,9 @@ export function Field({ onStart }: { onStart: () => void }) {
             <button type="button" onClick={onStart} className="mt-10 h-14 rounded-2xl bg-white px-6 text-lg font-semibold text-ink transition-colors hover:bg-pollen">
               Start your first event
             </button>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-white/75">
+              Guest? Open the QR code or link from your photographer. No app or account needed.
+            </p>
           </div>
         </div>
       </div>

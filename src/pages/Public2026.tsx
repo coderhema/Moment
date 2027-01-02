@@ -13,11 +13,16 @@ import { formatDate, plural, Screen } from '../ui';
 import { useData } from '../useData';
 
 export function Public2026() {
-  const { data, error } = useData<PublicArchive>('/public/2026');
+  const { data, error, reload } = useData<PublicArchive>('/public/2026');
   if (!data) {
     return (
       <Screen title="My 2026" guest>
-        {error ? <Banner status="error" title={error} /> : <Spinner />}
+        {error ? (
+          <VStack gap={3}>
+            <Banner status="error" title={error} />
+            <Button label="Try again" onClick={() => void reload()} />
+          </VStack>
+        ) : <Spinner />}
       </Screen>
     );
   }
@@ -93,7 +98,7 @@ function Story({ archive }: { archive: PublicArchive }) {
       </HStack>
       <Text type="supporting" color="secondary">
         {plural(archive.summary.moments, 'moment')} · {plural(archive.summary.events, 'event')} ·{' '}
-        {archive.source === 'snowflake' ? 'published with Snowflake' : 'local preview'}
+        {archive.source === 'snowflake' ? 'published with Snowflake' : 'published from this Moment'}
       </Text>
     </VStack>
   );
