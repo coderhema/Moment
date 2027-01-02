@@ -225,6 +225,9 @@ api.post('/public-archive/2026/publish', async c => {
   if (!expected) return c.json({ error: 'Publishing is not configured' }, 503);
   const body = await c.req.json<{ passcode?: string }>().catch(() => ({}) as never);
   if (body.passcode !== expected) return c.json({ error: 'Wrong publishing passcode' }, 403);
+  const existing = one<{ studio: string }>('SELECT studio FROM public_archive WHERE id = 1');
+  if (existing?.studio && existing.studio !== c.var.studio)
+    return c.json({ error: 'This public archive belongs to a different studio' }, 403);
 
   const moments = all<PublishedMoment>(
     `SELECT p.id, e.id AS eventId, e.name AS eventName,
@@ -233,6 +236,7 @@ api.post('/public-archive/2026/publish', async c => {
      FROM photos p JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
      WHERE e.studio = ? AND substr(COALESCE(NULLIF(p.moment_date, ''), e.date), 1, 4) = '2026'
      ORDER BY date, p.created_at`, c.var.studio);
+  if (!moments.length) return c.json({ error: 'There are no 2026 moments to publish' }, 400);
 
   let snowflake = false;
   let warning = '';
@@ -245,9 +249,12 @@ api.post('/public-archive/2026/publish', async c => {
       warning = `Snowflake publish failed: ${(error as Error).message}`;
     }
   }
-  run(`INSERT INTO public_archive (id, published_at, moments) VALUES (1, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET published_at = excluded.published_at, moments = excluded.moments`,
-    publishedAt, JSON.stringify(moments));
+  run(`INSERT INTO public_archive (id, published_at, moments, studio) VALUES (1, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         published_at = excluded.published_at,
+         moments = excluded.moments,
+         studio = CASE WHEN public_archive.studio = '' THEN excluded.studio ELSE public_archive.studio END`,
+    publishedAt, JSON.stringify(moments), c.var.studio);
   return c.json({ count: moments.length, publishedAt, snowflake, warning });
 });
 

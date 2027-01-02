@@ -23,8 +23,13 @@ db.exec(`
     story TEXT NOT NULL DEFAULT '', moment_date TEXT NOT NULL DEFAULT '', views INTEGER NOT NULL DEFAULT 0,
     location TEXT NOT NULL DEFAULT '');
   CREATE TABLE IF NOT EXISTS public_archive (
-    id INTEGER PRIMARY KEY CHECK (id = 1), published_at INTEGER NOT NULL, moments TEXT NOT NULL);
+    id INTEGER PRIMARY KEY CHECK (id = 1), published_at INTEGER NOT NULL, moments TEXT NOT NULL,
+    studio TEXT NOT NULL DEFAULT '');
 `);
+
+const archiveColumns = db.prepare('PRAGMA table_info(public_archive)').all() as { name: string }[];
+if (!archiveColumns.some(column => column.name === 'studio'))
+  db.exec("ALTER TABLE public_archive ADD COLUMN studio TEXT NOT NULL DEFAULT ''");
 
 const photoColumns = db.prepare('PRAGMA table_info(photos)').all() as { name: string }[];
 for (const [column, migration] of [
