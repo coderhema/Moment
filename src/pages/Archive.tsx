@@ -95,8 +95,8 @@ export function Archive() {
       {!!data?.length && (
         <Gallery
           photos={data}
-          onStorySave={async (photo, story) => {
-            await api(`/photos/${photo.id}`, { method: 'PATCH', json: { story } });
+          onStorySave={async (photo, story, date) => {
+            await api(`/photos/${photo.id}`, { method: 'PATCH', json: { story, date } });
             await reload();
           }}
         />

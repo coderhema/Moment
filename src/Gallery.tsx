@@ -5,20 +5,23 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
+import { Eye } from 'lucide-react';
 import { fullUrl, thumbUrl, type Photo } from './api';
 import { Globe } from './Globe';
 
 export function Gallery({ photos, onDelete, onStorySave }: {
   photos: Photo[]; onDelete?: (photo: Photo) => void;
-  onStorySave?: (photo: Photo, story: string) => Promise<void>;
+  onStorySave?: (photo: Photo, story: string, date: string) => Promise<void>;
 }) {
   const [layout, setLayout] = useState('grid');
   const [openIndex, setOpen] = useState<number | null>(null);
   const [draft, setDraft] = useState<{ id: string; text: string }>();
+  const [dateDraft, setDateDraft] = useState<{ id: string; date: string }>();
   const [saving, setSaving] = useState(false);
   const open = useCallback((i: number) => setOpen(i), []);
   const photo = openIndex === null ? undefined : photos[openIndex];
   const story = photo ? (draft?.id === photo.id ? draft.text : photo.story ?? '') : '';
+  const date = photo ? (dateDraft?.id === photo.id ? dateDraft.date : photo.date ?? '') : '';
   const step = (d: number) => setOpen(i => (i === null ? i : (i + d + photos.length) % photos.length));
   const canShare = typeof navigator.canShare === 'function';
 
@@ -43,6 +46,7 @@ export function Gallery({ photos, onDelete, onStorySave }: {
           {photos.map((p, i) => (
             <button key={p.id} type="button" aria-label={`Open photo ${i + 1}`} onClick={() => open(i)}>
               <img src={thumbUrl(p.id)} alt="" loading="lazy" />
+              <span className="grid-views"><Eye size={13} aria-hidden="true" />{p.views ?? 0}</span>
             </button>
           ))}
         </div>
@@ -55,6 +59,10 @@ export function Gallery({ photos, onDelete, onStorySave }: {
               onOpenChange={() => setOpen(null)}
             />
             <img className="viewer" src={fullUrl(photo.id)} width={photo.width} height={photo.height} alt={`Photo ${openIndex! + 1}`} />
+            <HStack gap={1} vAlign="center">
+              <Eye size={16} aria-hidden="true" />
+              <Text type="supporting" color="secondary">{photo.views ?? 0} views</Text>
+            </HStack>
             {photo.story && !onStorySave && <p className="story">{photo.story}</p>}
             {onStorySave && (
               <VStack gap={2}>
@@ -68,12 +76,21 @@ export function Gallery({ photos, onDelete, onStorySave }: {
                   placeholder="What happened in this moment?"
                   onChange={e => setDraft({ id: photo.id, text: e.target.value })}
                 />
+                <label className="date">
+                  <Text type="label">Moment date</Text>
+                  <input type="date" value={date} onChange={e => setDateDraft({ id: photo.id, date: e.target.value })} />
+                </label>
+                <Text type="supporting" color="secondary">
+                  Leave the date blank to use the event date. Changing it moves the moment in your archive.
+                </Text>
                 <HStack gap={2} vAlign="center">
-                  <Button label={saving ? 'Saving…' : 'Save story'} isDisabled={saving} onClick={async () => {
+                  <Button label={saving ? 'Saving…' : 'Save moment'} isDisabled={saving} onClick={async () => {
+                    if (date !== (photo.date ?? '') && !confirm(`Change the date of this moment to ${date || 'the event date'}?`)) return;
                     setSaving(true);
                     try {
-                      await onStorySave(photo, story);
+                      await onStorySave(photo, story, date);
                       setDraft(undefined);
+                      setDateDraft(undefined);
                     } finally {
                       setSaving(false);
                     }

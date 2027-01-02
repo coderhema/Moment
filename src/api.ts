@@ -1,6 +1,6 @@
 export type Photo = {
   id: string; width: number; height: number; guestId?: string; eventName?: string; date?: string;
-  story?: string; eventId?: string; ext?: string; createdAt?: number;
+  story?: string; eventId?: string; ext?: string; createdAt?: number; momentDate?: string; views?: number;
 };
 export type Guest = { id: string; name: string; code: string; isEveryone: number; photos: Photo[] };
 export type EventSummary = { id: string; name: string; date: string; guests: number; photos: number };

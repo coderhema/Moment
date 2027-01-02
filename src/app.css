@@ -10,8 +10,9 @@ img { max-width: 100%; }
 .globe-tile:focus-visible { outline: 3px solid var(--color-accent); }
 
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-0-5); }
-.grid button { padding: 0; border: 0; aspect-ratio: 1; cursor: pointer; background: none; }
+.grid button { position: relative; padding: 0; border: 0; aspect-ratio: 1; cursor: pointer; background: none; }
 .grid img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: var(--radius-inner); }
+.grid-views { position: absolute; right: var(--spacing-1); bottom: var(--spacing-1); display: flex; align-items: center; gap: var(--spacing-0-5); padding: var(--spacing-0-5) var(--spacing-1); border-radius: var(--radius-inner); background: rgb(10 4 6 / 0.72); color: #fff; font-size: 12px; pointer-events: none; }
 
 .viewer { width: 100%; height: auto; max-height: 60dvh; object-fit: contain; border-radius: var(--radius-element); }
 .qr { width: min(280px, 100%); border-radius: var(--radius-element); }

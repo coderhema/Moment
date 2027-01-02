@@ -20,11 +20,16 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS photos (
     id TEXT PRIMARY KEY, guest_id TEXT NOT NULL REFERENCES guests(id) ON DELETE CASCADE,
     ext TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, created_at INTEGER NOT NULL,
-    story TEXT NOT NULL DEFAULT '');
+    story TEXT NOT NULL DEFAULT '', moment_date TEXT NOT NULL DEFAULT '', views INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS public_archive (
     id INTEGER PRIMARY KEY CHECK (id = 1), published_at INTEGER NOT NULL, moments TEXT NOT NULL);
 `);
 
 const photoColumns = db.prepare('PRAGMA table_info(photos)').all() as { name: string }[];
-if (!photoColumns.some(column => column.name === 'story'))
-  db.exec("ALTER TABLE photos ADD COLUMN story TEXT NOT NULL DEFAULT ''");
+for (const [column, migration] of [
+  ['story', "ALTER TABLE photos ADD COLUMN story TEXT NOT NULL DEFAULT ''"],
+  ['moment_date', "ALTER TABLE photos ADD COLUMN moment_date TEXT NOT NULL DEFAULT ''"],
+  ['views', "ALTER TABLE photos ADD COLUMN views INTEGER NOT NULL DEFAULT 0"],
+] as const) {
+  if (!photoColumns.some(existing => existing.name === column)) db.exec(migration);
+}

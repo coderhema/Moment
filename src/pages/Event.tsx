@@ -110,8 +110,8 @@ export function EventPage({ id }: { id: string }) {
               <Gallery
                 photos={g.photos}
                 onDelete={p => attempt(() => api(`/photos/${p.id}`, { method: 'DELETE' }), 'Photo deleted.')}
-                onStorySave={async (photo, story) => {
-                  await api(`/photos/${photo.id}`, { method: 'PATCH', json: { story } });
+                onStorySave={async (photo, story, date) => {
+                  await api(`/photos/${photo.id}`, { method: 'PATCH', json: { story, date } });
                   await reload();
                 }}
               />

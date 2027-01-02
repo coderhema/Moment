@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -8,7 +8,8 @@ import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
-import { fullUrl, type PublicArchive } from '../api';
+import { Eye } from 'lucide-react';
+import { api, fullUrl, type PublicArchive } from '../api';
 import { formatDate, plural, Screen } from '../ui';
 import { useData } from '../useData';
 
@@ -47,8 +48,28 @@ export function Public2026() {
 function Story({ archive }: { archive: PublicArchive }) {
   const [index, setIndex] = useState(0);
   const moments = archive.moments;
-  const done = index >= moments.length;
+  const current = moments[index];
+  const [views, setViews] = useState(current?.views ?? 0);
 
+  useEffect(() => {
+    if (!current) return;
+    setViews(current.views ?? 0);
+    const key = `moment.viewed.${current.id}`;
+    let live = true;
+    try {
+      if (localStorage.getItem(key)) return;
+    } catch {}
+    void api<{ views: number }>(`/public/photos/${current.id}/view`, { method: 'POST' })
+      .then(result => {
+        if (!live) return;
+        setViews(result.views);
+        try { localStorage.setItem(key, '1'); } catch {}
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [current?.id]);
+
+  const done = index >= moments.length;
   if (done) {
     return (
       <Card>
@@ -73,7 +94,13 @@ function Story({ archive }: { archive: PublicArchive }) {
     <VStack gap={4}>
       <HStack hAlign="center" vAlign="center" wrap="wrap">
         <Text color="secondary">{moment.eventName} · {formatDate(moment.date)}</Text>
-        <Text type="supporting" color="secondary">{index + 1} of {moments.length}</Text>
+        <HStack gap={2} vAlign="center">
+          <HStack gap={1} vAlign="center">
+            <Eye size={16} aria-hidden="true" />
+            <Text type="supporting" color="secondary">{views}</Text>
+          </HStack>
+          <Text type="supporting" color="secondary">{index + 1} of {moments.length}</Text>
+        </HStack>
       </HStack>
       <img
         className="story-photo"

@@ -30,7 +30,7 @@ const one = <T>(sql: string, ...args: (string | number)[]) => db.prepare(sql).ge
 const all = <T>(sql: string, ...args: (string | number)[]) => db.prepare(sql).all(...args) as T[];
 const run = (sql: string, ...args: (string | number)[]) => db.prepare(sql).run(...args);
 
-const PHOTO_COLS = 'p.id, p.width, p.height, p.guest_id AS guestId, p.story';
+const PHOTO_COLS = 'p.id, p.width, p.height, p.guest_id AS guestId, p.story, p.moment_date AS momentDate, p.views';
 const fileOf = (photoId: string, ext: string) => join(UPLOADS, `${photoId}.${ext}`);
 const thumbOf = (photoId: string) => join(UPLOADS, `${photoId}.thumb`);
 
@@ -109,7 +109,8 @@ api.get('/events/:id', c => {
     `SELECT id, name, code, is_everyone AS isEveryone FROM guests WHERE event_id = ?
      ORDER BY is_everyone DESC, created_at DESC`, event.id);
   const photos = all<{ guestId: string }>(
-    `SELECT ${PHOTO_COLS} FROM photos p JOIN guests g ON g.id = p.guest_id
+    `SELECT ${PHOTO_COLS}, COALESCE(NULLIF(p.moment_date, ''), e.date) AS date
+     FROM photos p JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
      WHERE g.event_id = ? ORDER BY p.created_at DESC`, event.id);
   return c.json({ ...event, guests: guests.map(g => ({ ...g, photos: photos.filter(p => p.guestId === g.id) })) });
 });
@@ -174,10 +175,27 @@ api.patch('/photos/:id', async c => {
     `SELECT p.id FROM photos p JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
      WHERE p.id = ? AND e.studio = ?`, c.req.param('id'), c.var.studio);
   if (!row) return c.json({ error: 'Photo not found' }, 404);
-  const body = await c.req.json<{ story?: string }>().catch(() => ({}) as never);
-  const story = String(body.story ?? '').trim().slice(0, 500);
-  run('UPDATE photos SET story = ? WHERE id = ?', story, row.id);
-  return c.json({ id: row.id, story });
+  const body = await c.req.json<{ story?: string; date?: string }>().catch(() => ({}) as never);
+  const updates: string[] = [];
+  const values: (string | number)[] = [];
+  if (body.story !== undefined) {
+    updates.push('story = ?');
+    values.push(String(body.story).trim().slice(0, 500));
+  }
+  if (body.date !== undefined) {
+    const date = String(body.date);
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return c.json({ error: 'Use a valid date' }, 400);
+    updates.push('moment_date = ?');
+    values.push(date);
+  }
+  if (!updates.length) return c.json({ error: 'Nothing to update' }, 400);
+  values.push(row.id);
+  run(`UPDATE photos SET ${updates.join(', ')} WHERE id = ?`, ...values);
+  const updated = one<{ story: string; date: string }>(
+    `SELECT p.story, COALESCE(NULLIF(p.moment_date, ''), e.date) AS date
+     FROM photos p JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
+     WHERE p.id = ?`, row.id);
+  return c.json({ id: row.id, story: updated?.story ?? '', date: updated?.date ?? '' });
 });
 
 api.post('/public-archive/2026/publish', async c => {
@@ -187,10 +205,12 @@ api.post('/public-archive/2026/publish', async c => {
   if (body.passcode !== expected) return c.json({ error: 'Wrong publishing passcode' }, 403);
 
   const moments = all<PublishedMoment>(
-    `SELECT p.id, e.id AS eventId, e.name AS eventName, e.date, p.story,
+    `SELECT p.id, e.id AS eventId, e.name AS eventName,
+       COALESCE(NULLIF(p.moment_date, ''), e.date) AS date, p.story,
        p.width, p.height, p.ext, p.created_at AS createdAt
      FROM photos p JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
-     WHERE e.studio = ? AND substr(e.date, 1, 4) = '2026' ORDER BY e.date, p.created_at`, c.var.studio);
+     WHERE e.studio = ? AND substr(COALESCE(NULLIF(p.moment_date, ''), e.date), 1, 4) = '2026'
+     ORDER BY date, p.created_at`, c.var.studio);
 
   let snowflake = false;
   let warning = '';
@@ -210,9 +230,11 @@ api.post('/public-archive/2026/publish', async c => {
 });
 
 api.get('/archive/:year', c => c.json(all(
-  `SELECT ${PHOTO_COLS}, e.name AS eventName, e.date FROM photos p
+  `SELECT ${PHOTO_COLS}, e.name AS eventName,
+     COALESCE(NULLIF(p.moment_date, ''), e.date) AS date FROM photos p
    JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
-   WHERE e.studio = ? AND substr(e.date, 1, 4) = ? ORDER BY e.date, p.created_at`,
+   WHERE e.studio = ? AND substr(COALESCE(NULLIF(p.moment_date, ''), e.date), 1, 4) = ?
+   ORDER BY date, p.created_at`,
   c.var.studio, c.req.param('year'))));
 
 app.get('/', c => c.json({
@@ -228,18 +250,36 @@ app.get('/api/config', c => c.json({
   publishing: !!process.env.ARCHIVE_PUBLISH_PASSCODE,
 }));
 
+function withLiveViews<T extends { id: string }>(moments: T[]) {
+  return moments.map(moment => ({
+    ...moment,
+    views: one<{ views: number }>('SELECT views FROM photos WHERE id = ?', moment.id)?.views ?? 0,
+  }));
+}
+
+app.post('/api/public/photos/:id/view', c => {
+  const row = one<{ id: string }>('SELECT id FROM photos WHERE id = ?', c.req.param('id'));
+  if (!row) return c.json({ error: 'Photo not found' }, 404);
+  run('UPDATE photos SET views = views + 1 WHERE id = ?', row.id);
+  const updated = one<{ views: number }>('SELECT views FROM photos WHERE id = ?', row.id);
+  return c.json({ views: updated?.views ?? 0 });
+});
+
 app.get('/api/public/2026', async c => {
   if (isSnowflakeConfigured()) {
     try {
       const archive = await readPublishedArchive();
-      if (archive) return c.json(archive);
+      if (archive) return c.json({ ...archive, moments: withLiveViews(archive.moments) });
     } catch {}
   }
   const row = one<{ published_at: number; moments: string }>(
     'SELECT published_at, moments FROM public_archive WHERE id = 1');
   if (!row) return c.json({ source: 'local', publishedAt: 0, moments: [], summary: summarize([]) });
   const moments = JSON.parse(row.moments) as PublishedMoment[];
-  return c.json({ source: 'local', publishedAt: row.published_at, moments, summary: summarize(moments) });
+  return c.json({
+    source: 'local', publishedAt: row.published_at,
+    moments: withLiveViews(moments), summary: summarize(moments),
+  });
 });
 
 /* Guest routes: the unguessable code from the QR is the only credential. */
@@ -248,7 +288,8 @@ const byCode = (code: string) => one<GuestRow>(
   `SELECT g.id, g.name, g.is_everyone AS isEveryone, e.id AS eventId, e.name AS eventName, e.date
    FROM guests g JOIN events e ON e.id = g.event_id WHERE g.code = ?`, code);
 const guestPhotos = (g: GuestRow) => all<{ id: string; ext: Ext }>(
-  `SELECT ${PHOTO_COLS}, p.ext FROM photos p JOIN guests g ON g.id = p.guest_id
+  `SELECT ${PHOTO_COLS}, p.ext, COALESCE(NULLIF(p.moment_date, ''), e.date) AS date
+   FROM photos p JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
    WHERE g.id = ? OR (g.event_id = ? AND g.is_everyone = 1)
    ORDER BY g.is_everyone, p.created_at`, g.id, g.eventId);
 
