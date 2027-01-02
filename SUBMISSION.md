@@ -32,9 +32,9 @@ Backend repository: https://github.com/coderhema/Moment-backend
 ## How I Built It
 
 The frontend is React, TypeScript, and Vite on Vercel. A Hono API runs on Render, with SQLite and uploaded
-images stored on a persistent disk. The browser resizes and re-encodes photos, removing EXIF metadata
-before upload. Random per-browser studio keys scope private workspaces, and unguessable guest codes power
-the QR galleries.
+images stored on a persistent disk. The browser reads GPS metadata before resizing and re-encoding photos,
+so images render without EXIF while the moment keeps a readable location label. Random per-browser studio
+keys scope private workspaces, and unguessable guest codes power the QR galleries.
 
 When Snowflake is configured, publishing writes a timestamped archive snapshot and `/2026` reads the
 latest snapshot. A local SQLite snapshot provides a fallback when Snowflake is unavailable. Snowflake

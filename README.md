@@ -154,11 +154,13 @@ Render's `APP_ORIGINS` contains the exact Vercel origin and redeploy the API if 
 - A guest QR code or link is a bearer credential: anyone who has it can view that guest's gallery and the
   Everyone album. Photo media URLs use unguessable IDs but are not authenticated, so do not treat a media
   URL as a private access-control boundary.
-- The browser re-encodes uploads to JPEG, which removes EXIF metadata including GPS location. Original
-  files are not uploaded by the app. Direct API clients are responsible for what they upload.
+- The browser reads GPS metadata before re-encoding uploads to JPEG. It stores a place name for the
+  moment (or the coordinates if reverse geocoding fails); images without GPS metadata fall back to
+  Nigeria. Reverse geocoding uses BigDataCloud, so GPS coordinates are shared with that service. The
+  re-encoded image bytes contain no EXIF metadata, and original files are not uploaded by the app.
 - Uploaded images and SQLite data live under `DATA_DIR`. Snowflake receives only the published snapshot's
-  metadata (photo/event IDs, names, dates, stories, dimensions, extension, and timestamps); images are
-  still served by the Moment backend.
+  metadata (photo/event IDs, names, dates, stories, location labels, dimensions, extension, and
+  timestamps); images are still served by the Moment backend.
 - `/2026` is intentionally public. Publishing copies the selected workspace's 2026 metadata into the
   public snapshot, and the latest publish replaces the previous one. Deleting a source photo removes its
   stored image, but already-published metadata remains in the snapshot until you publish again; publish

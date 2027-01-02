@@ -4,8 +4,8 @@ import { Button } from '@astryxdesign/core/Button';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { VStack } from '@astryxdesign/core/VStack';
-import { Eye } from 'lucide-react';
-import { api, type PublicArchive, type PublicMoment } from '../api';
+import { Eye, MapPin, X } from 'lucide-react';
+import { api, fullUrl, type PublicArchive, type PublicMoment } from '../api';
 import { formatDate, plural, Screen } from '../ui';
 import { useData } from '../useData';
 import { Mark } from '../../landing/scenes/Mark';
@@ -47,6 +47,7 @@ export function Public2026() {
 function MomentStory({ archive }: { archive: PublicArchive }) {
   const moments = archive.moments;
   const [index, setIndex] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
   const current = moments[index] as PublicMoment | undefined;
   const [views, setViews] = useState(current?.views ?? 0);
   const done = index >= moments.length;
@@ -72,6 +73,7 @@ function MomentStory({ archive }: { archive: PublicArchive }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setZoomed(false);
       if (event.key === 'ArrowRight') setIndex(i => Math.min(i + 1, moments.length));
       if (event.key === 'ArrowLeft') setIndex(i => Math.max(i - 1, 0));
     };
@@ -93,7 +95,7 @@ function MomentStory({ archive }: { archive: PublicArchive }) {
         <a className="moment-exit" href="/studio">Make your own</a>
       </header>
 
-      <MomentGlobe moments={moments} index={globeIndex} onIndex={setIndex} />
+      <MomentGlobe moments={moments} index={globeIndex} onIndex={setIndex} onOpen={() => setZoomed(true)} />
 
       {done ? (
         <section className="moment-caption moment-end" aria-live="polite">
@@ -112,6 +114,7 @@ function MomentStory({ archive }: { archive: PublicArchive }) {
         <section key={current.id} className="moment-caption" aria-live="polite">
           <div className="moment-meta">
             <span>{current.eventName} · {formatDate(current.date)}</span>
+            <span className="moment-location"><MapPin size={14} aria-hidden="true" />{current.location?.trim() || 'Nigeria'}</span>
             <span className="moment-views"><Eye size={15} aria-hidden="true" />{views}</span>
           </div>
           <p className="moment-story-copy">{current.story || 'A moment worth keeping from 2026.'}</p>
@@ -124,6 +127,21 @@ function MomentStory({ archive }: { archive: PublicArchive }) {
             </button>
           </div>
         </section>
+      )}
+
+      {zoomed && current && (
+        <div className="moment-lightbox" role="dialog" aria-modal="true" aria-label="Moment photo" onClick={() => setZoomed(false)}>
+          <button type="button" className="moment-lightbox-close" aria-label="Close photo" onClick={() => setZoomed(false)}>
+            <X size={22} />
+          </button>
+          <figure onClick={event => event.stopPropagation()}>
+            <img src={fullUrl(current.id)} alt={current.story || `Moment from ${current.eventName}`} />
+            <figcaption>
+              <span className="moment-location"><MapPin size={15} aria-hidden="true" />{current.location?.trim() || 'Nigeria'}</span>
+              <span>{current.eventName} · {formatDate(current.date)}</span>
+            </figcaption>
+          </figure>
+        </div>
       )}
     </main>
   );

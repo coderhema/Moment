@@ -6,7 +6,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Text } from '@astryxdesign/core/Text';
-import { Eye } from 'lucide-react';
+import { Eye, MapPin } from 'lucide-react';
 import { fullUrl, thumbUrl, type Photo } from './api';
 import { Globe } from './Globe';
 
@@ -64,9 +64,15 @@ export function Gallery({ photos, onDelete, onStorySave, onDraftStory }: {
               onOpenChange={() => setOpen(null)}
             />
             <img className="viewer" src={fullUrl(photo.id)} width={photo.width} height={photo.height} alt={`Photo ${openIndex! + 1}`} />
-            <HStack gap={1} vAlign="center">
-              <Eye size={16} aria-hidden="true" />
-              <Text type="supporting" color="secondary">{photo.views ?? 0} views</Text>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <HStack gap={1} vAlign="center">
+                <Eye size={16} aria-hidden="true" />
+                <Text type="supporting" color="secondary">{photo.views ?? 0} views</Text>
+              </HStack>
+              <HStack gap={1} vAlign="center">
+                <MapPin size={16} aria-hidden="true" />
+                <Text type="supporting" color="secondary">{photo.location?.trim() || 'Nigeria'}</Text>
+              </HStack>
             </HStack>
             {photo.story && !onStorySave && <p className="story">{photo.story}</p>}
             {onStorySave && (

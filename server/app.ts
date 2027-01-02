@@ -31,7 +31,7 @@ const one = <T>(sql: string, ...args: (string | number)[]) => db.prepare(sql).ge
 const all = <T>(sql: string, ...args: (string | number)[]) => db.prepare(sql).all(...args) as T[];
 const run = (sql: string, ...args: (string | number)[]) => db.prepare(sql).run(...args);
 
-const PHOTO_COLS = 'p.id, p.width, p.height, p.guest_id AS guestId, p.story, p.moment_date AS momentDate, p.views';
+const PHOTO_COLS = 'p.id, p.width, p.height, p.guest_id AS guestId, p.story, p.moment_date AS momentDate, p.views, p.location';
 const fileOf = (photoId: string, ext: string) => join(UPLOADS, `${photoId}.${ext}`);
 const thumbOf = (photoId: string) => join(UPLOADS, `${photoId}.thumb`);
 
@@ -155,9 +155,9 @@ api.post('/guests/:id/photos', bodyLimit({ maxSize: MAX_UPLOAD }), async c => {
   if (!ext || sniff(small) !== 'jpg') return c.json({ error: 'Only JPEG, PNG or WebP images' }, 415);
   const photoId = id();
   await Promise.all([writeFile(fileOf(photoId, ext), full), writeFile(thumbOf(photoId), small)]);
-  run('INSERT INTO photos (id, guest_id, ext, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  run('INSERT INTO photos (id, guest_id, ext, width, height, created_at, location) VALUES (?, ?, ?, ?, ?, ?, ?)',
     photoId, guest.id, ext, Math.max(1, Number(form.width) || 1),
-    Math.max(1, Number(form.height) || 1), Date.now());
+    Math.max(1, Number(form.height) || 1), Date.now(), String(form.location ?? '').trim().slice(0, 120));
   return c.json({ id: photoId }, 201);
 });
 
@@ -229,7 +229,7 @@ api.post('/public-archive/2026/publish', async c => {
   const moments = all<PublishedMoment>(
     `SELECT p.id, e.id AS eventId, e.name AS eventName,
        COALESCE(NULLIF(p.moment_date, ''), e.date) AS date, p.story,
-       p.width, p.height, p.ext, p.created_at AS createdAt
+       p.width, p.height, p.ext, p.created_at AS createdAt, p.location
      FROM photos p JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
      WHERE e.studio = ? AND substr(COALESCE(NULLIF(p.moment_date, ''), e.date), 1, 4) = '2026'
      ORDER BY date, p.created_at`, c.var.studio);
@@ -273,11 +273,15 @@ app.get('/api/config', c => c.json({
   publishing: !!process.env.ARCHIVE_PUBLISH_PASSCODE,
 }));
 
-function withLiveViews<T extends { id: string }>(moments: T[]) {
-  return moments.map(moment => ({
-    ...moment,
-    views: one<{ views: number }>('SELECT views FROM photos WHERE id = ?', moment.id)?.views ?? 0,
-  }));
+function withLiveDetails<T extends { id: string; views?: number; location?: string }>(moments: T[]) {
+  return moments.map(moment => {
+    const live = one<{ views: number; location: string }>('SELECT views, location FROM photos WHERE id = ?', moment.id);
+    return {
+      ...moment,
+      views: live?.views ?? moment.views ?? 0,
+      location: live?.location || moment.location || '',
+    };
+  });
 }
 
 app.post('/api/public/photos/:id/view', c => {
@@ -292,7 +296,7 @@ app.get('/api/public/2026', async c => {
   if (isSnowflakeConfigured()) {
     try {
       const archive = await readPublishedArchive();
-      if (archive) return c.json({ ...archive, moments: withLiveViews(archive.moments) });
+      if (archive) return c.json({ ...archive, moments: withLiveDetails(archive.moments) });
     } catch {}
   }
   const row = one<{ published_at: number; moments: string }>(
@@ -301,7 +305,7 @@ app.get('/api/public/2026', async c => {
   const moments = JSON.parse(row.moments) as PublishedMoment[];
   return c.json({
     source: 'local', publishedAt: row.published_at,
-    moments: withLiveViews(moments), summary: summarize(moments),
+    moments: withLiveDetails(moments), summary: summarize(moments),
   });
 });
 

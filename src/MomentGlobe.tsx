@@ -4,8 +4,8 @@ import { globeSeats } from './globe-layout';
 
 const TAU = Math.PI * 2;
 
-export function MomentGlobe({ moments, index, onIndex }: {
-  moments: PublicMoment[]; index: number; onIndex: (index: number) => void;
+export function MomentGlobe({ moments, index, onIndex, onOpen }: {
+  moments: PublicMoment[]; index: number; onIndex: (index: number) => void; onOpen?: () => void;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
@@ -70,7 +70,7 @@ export function MomentGlobe({ moments, index, onIndex }: {
               aria-label={`Show moment ${i + 1} of ${moments.length}`}
               aria-current={active ? 'true' : undefined}
               tabIndex={active ? 0 : -1}
-              onClick={() => onIndex(i)}
+              onClick={() => { if (active && onOpen) onOpen(); else onIndex(i); }}
               style={{
                 width: seat.w * radius,
                 height: seat.h * radius,

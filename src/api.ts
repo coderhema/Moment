@@ -1,6 +1,9 @@
+import exifr from 'exifr';
+
 export type Photo = {
   id: string; width: number; height: number; guestId?: string; eventName?: string; date?: string;
   story?: string; eventId?: string; ext?: string; createdAt?: number; momentDate?: string; views?: number;
+  location?: string;
 };
 export type Guest = { id: string; name: string; code: string; isEveryone: number; photos: Photo[] };
 export type EventSummary = { id: string; name: string; date: string; guests: number; photos: number };
@@ -44,6 +47,30 @@ export async function api<T = void>(path: string, init: RequestInit & { json?: u
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+async function photoLocation(file: File) {
+  try {
+    const gps = await exifr.gps(file);
+    if (!gps || !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude)) return '';
+    const response = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${gps.latitude}&longitude=${gps.longitude}&localityLanguage=en`,
+      { signal: AbortSignal.timeout(4000) },
+    );
+    if (response.ok) {
+      const place = await response.json() as {
+        city?: string; locality?: string; principalSubdivision?: string; countryName?: string;
+      };
+      const parts = [...new Set(
+        [place.city || place.locality, place.principalSubdivision, place.countryName]
+          .filter((part): part is string => !!part?.trim()),
+      )];
+      if (parts.length) return parts.join(', ').slice(0, 120);
+    }
+    return `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)}`;
+  } catch {
+    return '';
+  }
+}
+
 /** Redraw on a canvas: caps the size, applies camera rotation and drops EXIF (including GPS). */
 async function resize(bitmap: ImageBitmap, max: number, quality: number) {
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
@@ -57,9 +84,12 @@ async function resize(bitmap: ImageBitmap, max: number, quality: number) {
 }
 
 export async function uploadPhoto(guestId: string, file: File) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
-    throw new Error(`${file.name} is not a readable image`);
-  });
+  const [bitmap, location] = await Promise.all([
+    createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
+      throw new Error(`${file.name} is not a readable image`);
+    }),
+    photoLocation(file),
+  ]);
   const full = await resize(bitmap, 3200, 0.92);
   const thumb = await resize(bitmap, 640, 0.82);
   bitmap.close();
@@ -68,6 +98,7 @@ export async function uploadPhoto(guestId: string, file: File) {
   form.set('thumb', thumb.blob, 'thumb.jpg');
   form.set('width', String(full.width));
   form.set('height', String(full.height));
+  form.set('location', location);
   await api(`/guests/${guestId}/photos`, { method: 'POST', body: form });
 }
 

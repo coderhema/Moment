@@ -6,6 +6,7 @@ export type PublishedMoment = {
   eventName: string;
   date: string;
   story: string;
+  location: string;
   width: number;
   height: number;
   ext: string;
@@ -226,12 +227,17 @@ function ensureInitialized(connection: SnowflakeConnection): Promise<void> {
         EVENT_NAME STRING,
         EVENT_DATE STRING,
         STORY STRING,
+        LOCATION STRING,
         WIDTH NUMBER,
         HEIGHT NUMBER,
         EXT STRING,
         CREATED_AT NUMBER
       )`,
     )
+      .then(() => execute(
+        connection,
+        `ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS LOCATION STRING`,
+      ))
       .then(() => undefined)
       .catch(error => {
         initialized = null;
@@ -265,6 +271,7 @@ function toMoment(row: Row): PublishedMoment {
     eventName: text(cell(row, 'EVENT_NAME')),
     date: text(cell(row, 'EVENT_DATE')),
     story: text(cell(row, 'STORY')),
+    location: text(cell(row, 'LOCATION')),
     width: number(cell(row, 'WIDTH')),
     height: number(cell(row, 'HEIGHT')),
     ext: text(cell(row, 'EXT')),
@@ -288,8 +295,8 @@ function summarize(moments: PublishedMoment[]): PublicArchive['summary'] {
 }
 
 const INSERT = `INSERT INTO ${TABLE}
-  (SNAPSHOT, PUBLISHED_AT, POSITION, PHOTO_ID, EVENT_ID, EVENT_NAME, EVENT_DATE, STORY, WIDTH, HEIGHT, EXT, CREATED_AT)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  (SNAPSHOT, PUBLISHED_AT, POSITION, PHOTO_ID, EVENT_ID, EVENT_NAME, EVENT_DATE, STORY, LOCATION, WIDTH, HEIGHT, EXT, CREATED_AT)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 export async function publishArchive(moments: PublishedMoment[]): Promise<{ publishedAt: number; count: number }> {
   if (!configured()) throw new Error('Snowflake is not configured');
@@ -314,6 +321,7 @@ export async function publishArchive(moments: PublishedMoment[]): Promise<{ publ
           moment.eventName,
           moment.date,
           moment.story,
+          moment.location,
           moment.width,
           moment.height,
           moment.ext,
@@ -357,7 +365,7 @@ export async function readPublishedArchive(): Promise<PublicArchive | null> {
     const publishedAt = number(cell(latest[0]!, 'PUBLISHED_AT'));
     const rows = await execute(
       connection,
-      `SELECT POSITION, PHOTO_ID, EVENT_ID, EVENT_NAME, EVENT_DATE, STORY, WIDTH, HEIGHT, EXT, CREATED_AT
+      `SELECT POSITION, PHOTO_ID, EVENT_ID, EVENT_NAME, EVENT_DATE, STORY, LOCATION, WIDTH, HEIGHT, EXT, CREATED_AT
        FROM ${TABLE} WHERE SNAPSHOT = ? ORDER BY POSITION ASC`,
       [snapshot],
     );
