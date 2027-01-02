@@ -20,6 +20,7 @@ const back = { href: '/studio', label: 'Events' };
 
 export function EventPage({ id }: { id: string }) {
   const { data: event, error, reload } = useData<EventDetail>(`/events/${id}`);
+  const { data: config } = useData<{ ai: boolean }>('/config');
   const [name, setName] = useState('');
   const [selected, setSelected] = useState('');
   const [qr, setQr] = useState<Guest>();
@@ -114,6 +115,12 @@ export function EventPage({ id }: { id: string }) {
                   await api(`/photos/${photo.id}`, { method: 'PATCH', json: { story, date } });
                   await reload();
                 }}
+                onDraftStory={config?.ai ? async (photo, currentStory) => {
+                  const result = await api<{ story: string }>(`/photos/${photo.id}/story-draft`, {
+                    method: 'POST', json: { currentStory },
+                  });
+                  return result.story;
+                } : undefined}
               />
             ) : <Text color="secondary">No photos yet.</Text>)}
           </VStack>

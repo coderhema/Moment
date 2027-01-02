@@ -51,5 +51,7 @@ adaptation.
 - **Best Use of Snowflake:** Moment uses Snowflake to persist and serve timestamped snapshots of the
   public 2026 story, including event metadata, photo ordering, dimensions, and per-photo stories, with a
   local fallback for resilient publishing.
+- **Best Use of Google AI:** Gemini can draft a short story from each photo and its event context. The
+  owner reviews, edits, and explicitly saves the draft; nothing is published automatically.
 
 #newyearchallenge

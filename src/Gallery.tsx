@@ -4,20 +4,25 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Button } from '@astryxdesign/core/Button';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Text } from '@astryxdesign/core/Text';
 import { Eye } from 'lucide-react';
 import { fullUrl, thumbUrl, type Photo } from './api';
 import { Globe } from './Globe';
 
-export function Gallery({ photos, onDelete, onStorySave }: {
+export function Gallery({ photos, onDelete, onStorySave, onDraftStory }: {
   photos: Photo[]; onDelete?: (photo: Photo) => void;
   onStorySave?: (photo: Photo, story: string, date: string) => Promise<void>;
+  onDraftStory?: (photo: Photo, currentStory: string) => Promise<string>;
 }) {
   const [layout, setLayout] = useState('grid');
   const [openIndex, setOpen] = useState<number | null>(null);
   const [draft, setDraft] = useState<{ id: string; text: string }>();
   const [dateDraft, setDateDraft] = useState<{ id: string; date: string }>();
   const [saving, setSaving] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [drafted, setDrafted] = useState(false);
+  const [draftError, setDraftError] = useState('');
   const open = useCallback((i: number) => setOpen(i), []);
   const photo = openIndex === null ? undefined : photos[openIndex];
   const story = photo ? (draft?.id === photo.id ? draft.text : photo.story ?? '') : '';
@@ -66,7 +71,27 @@ export function Gallery({ photos, onDelete, onStorySave }: {
             {photo.story && !onStorySave && <p className="story">{photo.story}</p>}
             {onStorySave && (
               <VStack gap={2}>
-                <Text type="label">The story behind this photo</Text>
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Text type="label">The story behind this photo</Text>
+                  {onDraftStory && (
+                    <Button label={drafting ? 'Drafting…' : 'Draft with Google AI'} size="sm" variant="ghost"
+                      isDisabled={drafting} onClick={async () => {
+                        setDrafting(true);
+                        setDraftError('');
+                        try {
+                          const text = await onDraftStory(photo, story);
+                          setDraft({ id: photo.id, text });
+                          setDrafted(true);
+                        } catch (error) {
+                          setDraftError((error as Error).message);
+                        } finally {
+                          setDrafting(false);
+                        }
+                      }} />
+                  )}
+                </HStack>
+                {draftError && <Banner status="error" title={draftError} />}
+                {drafted && <Text type="supporting" color="secondary">Review and edit the Google AI draft before saving.</Text>}
                 <textarea
                   className="story-editor"
                   aria-label="Photo story"

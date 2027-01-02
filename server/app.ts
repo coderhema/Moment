@@ -7,6 +7,7 @@ import { cors } from 'hono/cors';
 import { zipSync } from 'fflate';
 import { db, UPLOADS } from './db.ts';
 import { isSnowflakeConfigured, publishArchive, readPublishedArchive, type PublishedMoment } from './snowflake.ts';
+import { draftStory, isAiConfigured } from './ai.ts';
 
 const MAX_UPLOAD = 20 * 1024 * 1024;
 const id = (bytes = 16) => randomBytes(bytes).toString('base64url');
@@ -198,6 +199,27 @@ api.patch('/photos/:id', async c => {
   return c.json({ id: row.id, story: updated?.story ?? '', date: updated?.date ?? '' });
 });
 
+api.post('/photos/:id/story-draft', async c => {
+  const row = one<{ id: string; eventName: string; date: string }>(
+    `SELECT p.id, e.name AS eventName, COALESCE(NULLIF(p.moment_date, ''), e.date) AS date
+     FROM photos p JOIN guests g ON g.id = p.guest_id JOIN events e ON e.id = g.event_id
+     WHERE p.id = ? AND e.studio = ?`, c.req.param('id'), c.var.studio);
+  if (!row) return c.json({ error: 'Photo not found' }, 404);
+  if (!isAiConfigured()) return c.json({ error: 'Google AI is not configured' }, 503);
+  const body = await c.req.json<{ currentStory?: string }>().catch(() => ({}) as never);
+  try {
+    const image = await readFile(thumbOf(row.id));
+    const story = await draftStory(image, {
+      eventName: row.eventName,
+      date: row.date,
+      currentStory: String(body.currentStory ?? '').trim().slice(0, 500),
+    });
+    return c.json({ story });
+  } catch (error) {
+    return c.json({ error: `Could not draft story: ${(error as Error).message}` }, 502);
+  }
+});
+
 api.post('/public-archive/2026/publish', async c => {
   const expected = process.env.ARCHIVE_PUBLISH_PASSCODE;
   if (!expected) return c.json({ error: 'Publishing is not configured' }, 503);
@@ -247,6 +269,7 @@ app.get('/', c => c.json({
 app.get('/api/config', c => c.json({
   needsPasscode: !!process.env.STUDIO_PASSCODE,
   snowflake: isSnowflakeConfigured(),
+  ai: isAiConfigured(),
   publishing: !!process.env.ARCHIVE_PUBLISH_PASSCODE,
 }));
 

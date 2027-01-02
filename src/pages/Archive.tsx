@@ -22,6 +22,7 @@ export function Archive() {
   const [failed, setFailed] = useState('');
   const [publishingEnabled, setPublishingEnabled] = useState(true);
   const { data, error, reload } = useData<Photo[]>(`/archive/${year}`);
+  const { data: config } = useData<{ ai: boolean }>('/config');
   const events = new Set(data?.map(p => p.eventName)).size;
 
   useEffect(() => {
@@ -99,6 +100,12 @@ export function Archive() {
             await api(`/photos/${photo.id}`, { method: 'PATCH', json: { story, date } });
             await reload();
           }}
+          onDraftStory={config?.ai ? async (photo, currentStory) => {
+            const result = await api<{ story: string }>(`/photos/${photo.id}/story-draft`, {
+              method: 'POST', json: { currentStory },
+            });
+            return result.story;
+          } : undefined}
         />
       )}
     </Screen>
