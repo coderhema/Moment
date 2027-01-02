@@ -19,7 +19,7 @@ export async function draftStory(image: Buffer, context: { eventName: string; da
   ].filter(Boolean).join('\n');
 
   const response = await client.models.generateContent({
-    model: process.env.GEMINI_MODEL || 'gemini-3-flash-preview',
+    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     contents: [{
       role: 'user',
       parts: [

@@ -87,7 +87,7 @@ or deploy it first.
 | `STUDIO_PASSCODE` | Render / API | Optional passcode required to create events. It does not replace the per-browser workspace key. |
 | `ARCHIVE_PUBLISH_PASSCODE` | Render / API | Enables and protects 2026 archive publishing. Publishing returns an error when this is not configured. |
 | `GEMINI_API_KEY` | Render / API | Enables Google AI story drafts. Owners review and edit the draft before saving. |
-| `GEMINI_MODEL` | Render / API | Optional Gemini model; defaults to `gemini-3-flash-preview`. |
+| `GEMINI_MODEL` | Render / API | Optional Gemini model; defaults to `gemini-2.5-flash`. |
 | `PORT` | Render / API | API port; defaults to `3000`. Render supplies this automatically. |
 
 ### Snowflake
